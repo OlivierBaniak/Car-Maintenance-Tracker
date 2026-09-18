@@ -1,6 +1,6 @@
-# [Project name]
+# Car Maintenance Tracker
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+A mobile-friendly personal logbook for tracking one car's maintenance, repairs, fuel costs, and fuel economy in L/100 km.
 
 ## Run & Operate
 
@@ -22,23 +22,38 @@ _Replace the heading above with the project's name, and this line with one sente
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `artifacts/car-maintenance-tracker/src/App.tsx` — responsive app shell and the dashboard, maintenance, fuel, reminder, and vehicle screens
+- `artifacts/car-maintenance-tracker/src/index.css` — visual tokens and typography
+- `lib/api-spec/openapi.yaml` — source of truth for the API contract
+- `artifacts/api-server/src/routes/car.ts` — car, maintenance, fuel, reminder, dashboard, and activity routes
+- `lib/db/src/schema/` — Drizzle schema for vehicles, maintenance records, fuel entries, and reminders
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- The first interface focuses on one car, but all records carry a `vehicleId` so multiple vehicles can be added later without reshaping the data model.
+- Fuel economy is calculated only between full-tank fill-ups to avoid misleading L/100 km values from partial fills.
+- Maintenance total cost and fuel total cost are derived on the server from their component values, so dashboard totals stay consistent.
+- The frontend is generated from the OpenAPI contract and uses the shared typed React Query client for all persisted operations.
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+- Vehicle profile with mileage, identity, and currency settings
+- Maintenance and repair history with search, categories, cost breakdowns, DIY status, and notes
+- Fuel fill-up log with station, liters, price per liter, total cost, and L/100 km
+- Date- and mileage-based reminders with upcoming, due, and overdue states
+- Dashboard totals, recent activity, and efficiency summary
 
 ## User preferences
 
-_Populate as you build — explicit user instructions worth remembering across sessions._
+- The user wants fuel expenses and fuel economy included in the first version.
+- Fuel economy should be shown in L/100 km.
+- Start with one car while keeping the app ready for more vehicles later.
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- Run `pnpm --filter @workspace/api-spec run codegen` after changing `lib/api-spec/openapi.yaml`.
+- Restart both `artifacts/api-server: API Server` and `artifacts/car-maintenance-tracker: web` after contract or server changes.
+- Calendar-only dates are stored as PostgreSQL `date` values and exposed as ISO date strings by the API.
 
 ## Pointers
 

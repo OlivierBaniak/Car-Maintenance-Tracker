@@ -10,6 +10,14 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: vehicle
+    description: Vehicle profile and dashboard operations
+  - name: maintenance
+    description: Maintenance and repair records
+  - name: fuel
+    description: Fuel fill-up records
+  - name: reminders
+    description: Maintenance reminders
 paths:
   /healthz:
     get:
@@ -24,7 +32,324 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /vehicle:
+    get:
+      operationId: getVehicle
+      tags: [vehicle]
+      summary: Get the current vehicle
+      responses:
+        "200":
+          description: Vehicle profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vehicle"
+    put:
+      operationId: upsertVehicle
+      tags: [vehicle]
+      summary: Create or update the current vehicle
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VehicleInput"
+      responses:
+        "200":
+          description: Saved vehicle profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vehicle"
+  /dashboard:
+    get:
+      operationId: getDashboard
+      tags: [vehicle]
+      summary: Get dashboard totals and recent activity
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dashboard"
+  /activity:
+    get:
+      operationId: getActivity
+      tags: [vehicle]
+      summary: Get recent maintenance and fuel activity
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: Recent activity
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActivityItem"
+  /maintenance-records:
+    get:
+      operationId: listMaintenanceRecords
+      tags: [maintenance]
+      summary: List maintenance records
+      parameters:
+        - name: category
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 100
+      responses:
+        "200":
+          description: Maintenance records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MaintenanceRecord"
+    post:
+      operationId: createMaintenanceRecord
+      tags: [maintenance]
+      summary: Create a maintenance record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MaintenanceRecordInput"
+      responses:
+        "201":
+          description: Created maintenance record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MaintenanceRecord"
+  /maintenance-records/{id}:
+    get:
+      operationId: getMaintenanceRecord
+      tags: [maintenance]
+      summary: Get a maintenance record
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+      responses:
+        "200":
+          description: Maintenance record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MaintenanceRecord"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      operationId: updateMaintenanceRecord
+      tags: [maintenance]
+      summary: Update a maintenance record
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MaintenanceRecordUpdate"
+      responses:
+        "200":
+          description: Updated maintenance record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MaintenanceRecord"
+    delete:
+      operationId: deleteMaintenanceRecord
+      tags: [maintenance]
+      summary: Delete a maintenance record
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+      responses:
+        "204":
+          description: Deleted
+  /fuel-entries:
+    get:
+      operationId: listFuelEntries
+      tags: [fuel]
+      summary: List fuel fill-ups
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 100
+      responses:
+        "200":
+          description: Fuel entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FuelEntry"
+    post:
+      operationId: createFuelEntry
+      tags: [fuel]
+      summary: Create a fuel fill-up
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FuelEntryInput"
+      responses:
+        "201":
+          description: Created fuel entry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FuelEntry"
+  /fuel-entries/{id}:
+    get:
+      operationId: getFuelEntry
+      tags: [fuel]
+      summary: Get a fuel entry
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+      responses:
+        "200":
+          description: Fuel entry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FuelEntry"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      operationId: updateFuelEntry
+      tags: [fuel]
+      summary: Update a fuel entry
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FuelEntryUpdate"
+      responses:
+        "200":
+          description: Updated fuel entry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FuelEntry"
+    delete:
+      operationId: deleteFuelEntry
+      tags: [fuel]
+      summary: Delete a fuel entry
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+      responses:
+        "204":
+          description: Deleted
+  /reminders:
+    get:
+      operationId: listReminders
+      tags: [reminders]
+      summary: List maintenance reminders
+      responses:
+        "200":
+          description: Maintenance reminders
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Reminder"
+    post:
+      operationId: createReminder
+      tags: [reminders]
+      summary: Create a maintenance reminder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReminderInput"
+      responses:
+        "201":
+          description: Created reminder
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reminder"
+  /reminders/{id}:
+    patch:
+      operationId: updateReminder
+      tags: [reminders]
+      summary: Update a maintenance reminder
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReminderUpdate"
+      responses:
+        "200":
+          description: Updated reminder
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reminder"
+    delete:
+      operationId: deleteReminder
+      tags: [reminders]
+      summary: Delete a maintenance reminder
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+      responses:
+        "204":
+          description: Deleted
 components:
+  parameters:
+    RecordId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+  responses:
+    NotFound:
+      description: Record not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
   schemas:
     HealthStatus:
       type: object
@@ -33,4 +358,163 @@ components:
           type: string
       required:
         - status
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+    Vehicle:
+      type: object
+      required: [id, make, model, year, currentMileage, currency, distanceUnit]
+      properties:
+        id: { type: integer }
+        make: { type: string }
+        model: { type: string }
+        year: { type: integer }
+        trim: { type: ["string", "null"] }
+        licensePlate: { type: ["string", "null"] }
+        vin: { type: ["string", "null"] }
+        purchaseDate: { type: ["string", "null"], format: date }
+        currentMileage: { type: integer, minimum: 0 }
+        currency: { type: string, minLength: 1 }
+        distanceUnit: { type: string, enum: [km] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    VehicleInput:
+      type: object
+      required: [make, model, year, currentMileage, currency]
+      properties:
+        make: { type: string, minLength: 1 }
+        model: { type: string, minLength: 1 }
+        year: { type: integer, minimum: 1886, maximum: 2100 }
+        trim: { type: ["string", "null"] }
+        licensePlate: { type: ["string", "null"] }
+        vin: { type: ["string", "null"] }
+        purchaseDate: { type: ["string", "null"], format: date }
+        currentMileage: { type: integer, minimum: 0 }
+        currency: { type: string, minLength: 1 }
+        distanceUnit: { type: string, enum: [km], default: km }
+    MaintenanceRecord:
+      type: object
+      required: [id, date, mileage, category, title, totalCost, currency, isDiy, createdAt, updatedAt]
+      properties:
+        id: { type: integer }
+        date: { type: string, format: date }
+        mileage: { type: integer, minimum: 0 }
+        category: { type: string }
+        title: { type: string }
+        description: { type: ["string", "null"] }
+        provider: { type: ["string", "null"] }
+        laborCost: { type: number, minimum: 0 }
+        partsCost: { type: number, minimum: 0 }
+        otherCost: { type: number, minimum: 0 }
+        totalCost: { type: number, minimum: 0 }
+        currency: { type: string }
+        isDiy: { type: boolean }
+        receiptUrl: { type: ["string", "null"], format: uri }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    MaintenanceRecordInput:
+      type: object
+      required: [date, mileage, category, title, laborCost, partsCost, otherCost, isDiy]
+      properties:
+        date: { type: string, format: date }
+        mileage: { type: integer, minimum: 0 }
+        category: { type: string, minLength: 1 }
+        title: { type: string, minLength: 1 }
+        description: { type: ["string", "null"] }
+        provider: { type: ["string", "null"] }
+        laborCost: { type: number, minimum: 0 }
+        partsCost: { type: number, minimum: 0 }
+        otherCost: { type: number, minimum: 0 }
+        isDiy: { type: boolean }
+        receiptUrl: { type: ["string", "null"], format: uri }
+    MaintenanceRecordUpdate:
+      allOf:
+        - $ref: "#/components/schemas/MaintenanceRecordInput"
+    FuelEntry:
+      type: object
+      required: [id, date, mileage, liters, pricePerLiter, totalCost, currency, isFullTank, createdAt, updatedAt]
+      properties:
+        id: { type: integer }
+        date: { type: string, format: date }
+        mileage: { type: integer, minimum: 0 }
+        liters: { type: number, exclusiveMinimum: 0 }
+        pricePerLiter: { type: number, exclusiveMinimum: 0 }
+        totalCost: { type: number, minimum: 0 }
+        currency: { type: string }
+        station: { type: ["string", "null"] }
+        notes: { type: ["string", "null"] }
+        isFullTank: { type: boolean }
+        calculatedEconomy: { type: ["number", "null"] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    FuelEntryInput:
+      type: object
+      required: [date, mileage, liters, pricePerLiter, isFullTank]
+      properties:
+        date: { type: string, format: date }
+        mileage: { type: integer, minimum: 0 }
+        liters: { type: number, exclusiveMinimum: 0 }
+        pricePerLiter: { type: number, exclusiveMinimum: 0 }
+        station: { type: ["string", "null"] }
+        notes: { type: ["string", "null"] }
+        isFullTank: { type: boolean }
+    FuelEntryUpdate:
+      allOf:
+        - $ref: "#/components/schemas/FuelEntryInput"
+    Reminder:
+      type: object
+      required: [id, title, category, intervalKm, intervalMonths, nextDueMileage, nextDueDate, status, createdAt, updatedAt]
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        category: { type: string }
+        intervalKm: { type: ["integer", "null"], minimum: 1 }
+        intervalMonths: { type: ["integer", "null"], minimum: 1 }
+        nextDueMileage: { type: ["integer", "null"], minimum: 0 }
+        nextDueDate: { type: ["string", "null"], format: date }
+        status: { type: string, enum: [upcoming, due, overdue] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    ReminderInput:
+      type: object
+      required: [title, category]
+      properties:
+        title: { type: string, minLength: 1 }
+        category: { type: string, minLength: 1 }
+        intervalKm: { type: ["integer", "null"], minimum: 1 }
+        intervalMonths: { type: ["integer", "null"], minimum: 1 }
+        nextDueMileage: { type: ["integer", "null"], minimum: 0 }
+        nextDueDate: { type: ["string", "null"], format: date }
+    ReminderUpdate:
+      allOf:
+        - $ref: "#/components/schemas/ReminderInput"
+    Dashboard:
+      type: object
+      required: [totalMaintenanceCost, totalFuelCost, totalCost, averageEconomy, currentMileage, maintenanceCount, fuelEntryCount, upcomingReminders]
+      properties:
+        totalMaintenanceCost: { type: number, minimum: 0 }
+        totalFuelCost: { type: number, minimum: 0 }
+        totalCost: { type: number, minimum: 0 }
+        averageEconomy: { type: ["number", "null"] }
+        currentMileage: { type: integer, minimum: 0 }
+        maintenanceCount: { type: integer, minimum: 0 }
+        fuelEntryCount: { type: integer, minimum: 0 }
+        upcomingReminders:
+          type: array
+          items:
+            $ref: "#/components/schemas/Reminder"
+    ActivityItem:
+      type: object
+      required: [id, type, title, date, amount, currency]
+      properties:
+        id: { type: string }
+        type: { type: string, enum: [maintenance, fuel] }
+        title: { type: string }
+        date: { type: string, format: date }
+        amount: { type: number, minimum: 0 }
+        currency: { type: string }
+        mileage: { type: ["integer", "null"] }
 

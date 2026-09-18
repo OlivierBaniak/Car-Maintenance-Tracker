@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Car Maintenance Tracker"
+description = "A mobile-friendly personal car log for tracking maintenance, repairs, fuel expenses, and fuel economy in L/100 km for one vehicle, with room to support more vehicles later."
+version = "1.0.0"
+id = "artifacts/car-maintenance-tracker"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 22574
+
+[services.development]
+run = "pnpm --filter @workspace/car-maintenance-tracker run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/car-maintenance-tracker", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/car-maintenance-tracker/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "22574"
+BASE_PATH = "/"
