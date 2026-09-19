@@ -23,6 +23,7 @@ A mobile-friendly personal logbook for tracking one car's maintenance, repairs, 
 ## Where things live
 
 - `artifacts/car-maintenance-tracker/src/App.tsx` — responsive app shell and the dashboard, maintenance, fuel, reminder, and vehicle screens
+- `artifacts/car-maintenance-tracker/src/i18n/` — English source translations, Polish translations, locale persistence, and formatting helpers
 - `artifacts/car-maintenance-tracker/src/index.css` — visual tokens and typography
 - `lib/api-spec/openapi.yaml` — source of truth for the API contract
 - `artifacts/api-server/src/routes/car.ts` — car, maintenance, fuel, reminder, dashboard, and activity routes
@@ -34,6 +35,8 @@ A mobile-friendly personal logbook for tracking one car's maintenance, repairs, 
 - Fuel economy is calculated only between full-tank fill-ups to avoid misleading L/100 km values from partial fills.
 - Maintenance total cost and fuel total cost are derived on the server from their component values, so dashboard totals stay consistent.
 - The frontend is generated from the OpenAPI contract and uses the shared typed React Query client for all persisted operations.
+- English is the source locale; Polish covers all static UI copy and the selected locale is persisted in browser storage for future language expansion.
+- Dates, currencies, and decimal values use the selected locale's `Intl` formatting rules.
 
 ## Product
 
