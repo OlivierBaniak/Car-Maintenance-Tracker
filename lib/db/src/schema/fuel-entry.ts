@@ -11,7 +11,7 @@ export const fuelEntriesTable = pgTable("fuel_entries", {
   liters: real("liters").notNull(),
   pricePerLiter: real("price_per_liter").notNull(),
   totalCost: real("total_cost").notNull(),
-  currency: text("currency").notNull().default("EUR"),
+  currency: text("currency").notNull().default("PLN"),
   station: text("station"),
   notes: text("notes"),
   isFullTank: integer("is_full_tank").notNull().default(1),

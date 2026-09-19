@@ -66,11 +66,13 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       minimumFractionDigits: fractionDigits,
       maximumFractionDigits: fractionDigits,
     }).format(value),
-    formatCurrency: (value, currency) => new Intl.NumberFormat(localeTag(locale), {
-      style: 'currency',
-      currency,
-      maximumFractionDigits: 0,
-    }).format(value),
+    formatCurrency: (value, currency) => currency === 'PLN'
+      ? `${new Intl.NumberFormat(localeTag(locale), { maximumFractionDigits: 0 }).format(value)} zł`
+      : new Intl.NumberFormat(localeTag(locale), {
+        style: 'currency',
+        currency,
+        maximumFractionDigits: 0,
+      }).format(value),
     formatDate: (value, options = { day: 'numeric', month: 'short', year: 'numeric' }) =>
       value ? new Intl.DateTimeFormat(localeTag(locale), options).format(new Date(value)) : getValue(resources[locale], 'common.notSet'),
   }), [locale]);

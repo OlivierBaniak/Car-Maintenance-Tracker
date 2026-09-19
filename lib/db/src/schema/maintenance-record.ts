@@ -16,7 +16,7 @@ export const maintenanceRecordsTable = pgTable("maintenance_records", {
   partsCost: real("parts_cost").notNull().default(0),
   otherCost: real("other_cost").notNull().default(0),
   totalCost: real("total_cost").notNull().default(0),
-  currency: text("currency").notNull().default("EUR"),
+  currency: text("currency").notNull().default("PLN"),
   isDiy: integer("is_diy").notNull().default(0),
   receiptUrl: text("receipt_url"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

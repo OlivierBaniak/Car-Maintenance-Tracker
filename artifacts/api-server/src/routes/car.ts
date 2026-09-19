@@ -88,7 +88,7 @@ async function getVehicle() {
 
 async function getCurrency(): Promise<string> {
   const vehicle = await getVehicle();
-  return vehicle?.currency ?? "EUR";
+  return vehicle?.currency ?? "PLN";
 }
 
 function maintenanceResponse(record: typeof maintenanceRecordsTable.$inferSelect) {
