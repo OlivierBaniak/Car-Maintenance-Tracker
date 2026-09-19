@@ -336,6 +336,10 @@ export async function customFetch<T = unknown>(
   }
 
   const headers = mergeHeaders(isRequest(input) ? input.headers : undefined, headersInit);
+  if (typeof window !== "undefined") {
+    const vehicleId = window.localStorage.getItem("car-log-vehicle-id");
+    if (vehicleId) headers.set("x-vehicle-id", vehicleId);
+  }
 
   if (
     typeof init.body === "string" &&

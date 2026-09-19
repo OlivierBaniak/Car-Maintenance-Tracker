@@ -44,6 +44,37 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Vehicle"
+  /vehicles:
+    get:
+      operationId: listVehicles
+      tags: [vehicle]
+      summary: List all vehicles
+      responses:
+        "200":
+          description: Vehicle profiles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Vehicle"
+    post:
+      operationId: createVehicle
+      tags: [vehicle]
+      summary: Add a vehicle
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VehicleInput"
+      responses:
+        "201":
+          description: Created vehicle profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vehicle"
     put:
       operationId: upsertVehicle
       tags: [vehicle]

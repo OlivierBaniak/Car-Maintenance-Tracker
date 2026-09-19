@@ -43,6 +43,80 @@ export const GetVehicleResponse = zod.object({
 
 
 /**
+ * @summary List all vehicles
+ */
+export const listVehiclesResponseCurrentMileageMin = 0;
+
+
+
+
+export const ListVehiclesResponseItem = zod.object({
+  "id": zod.number().int(),
+  "make": zod.string(),
+  "model": zod.string(),
+  "year": zod.number().int(),
+  "trim": zod.string().nullish(),
+  "licensePlate": zod.string().nullish(),
+  "vin": zod.string().nullish(),
+  "purchaseDate": zod.coerce.date().nullish(),
+  "currentMileage": zod.number().int().min(listVehiclesResponseCurrentMileageMin),
+  "currency": zod.string().min(1),
+  "distanceUnit": zod.enum(['km']),
+  "createdAt": zod.coerce.date().optional(),
+  "updatedAt": zod.coerce.date().optional()
+})
+export const ListVehiclesResponse = zod.array(ListVehiclesResponseItem)
+
+
+/**
+ * @summary Add a vehicle
+ */
+
+
+export const createVehicleBodyYearMin = 1886;
+export const createVehicleBodyYearMax = 2100;
+
+export const createVehicleBodyCurrentMileageMin = 0;
+
+
+export const createVehicleBodyDistanceUnitDefault = `km`;
+
+export const CreateVehicleBody = zod.object({
+  "make": zod.string().min(1),
+  "model": zod.string().min(1),
+  "year": zod.number().int().min(createVehicleBodyYearMin).max(createVehicleBodyYearMax),
+  "trim": zod.string().nullish(),
+  "licensePlate": zod.string().nullish(),
+  "vin": zod.string().nullish(),
+  "purchaseDate": zod.coerce.date().nullish(),
+  "currentMileage": zod.number().int().min(createVehicleBodyCurrentMileageMin),
+  "currency": zod.string().min(1),
+  "distanceUnit": zod.enum(['km']).default(createVehicleBodyDistanceUnitDefault)
+})
+
+export const createVehicleResponseCurrentMileageMin = 0;
+
+
+
+
+export const CreateVehicleResponse = zod.object({
+  "id": zod.number().int(),
+  "make": zod.string(),
+  "model": zod.string(),
+  "year": zod.number().int(),
+  "trim": zod.string().nullish(),
+  "licensePlate": zod.string().nullish(),
+  "vin": zod.string().nullish(),
+  "purchaseDate": zod.coerce.date().nullish(),
+  "currentMileage": zod.number().int().min(createVehicleResponseCurrentMileageMin),
+  "currency": zod.string().min(1),
+  "distanceUnit": zod.enum(['km']),
+  "createdAt": zod.coerce.date().optional(),
+  "updatedAt": zod.coerce.date().optional()
+})
+
+
+/**
  * @summary Create or update the current vehicle
  */
 
