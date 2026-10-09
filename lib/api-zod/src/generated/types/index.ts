@@ -17,6 +17,7 @@ export * from './getActivityParams';
 export * from './healthStatus';
 export * from './listFuelEntriesParams';
 export * from './listMaintenanceRecordsParams';
+export * from './maintenancePart';
 export * from './maintenanceRecord';
 export * from './maintenanceRecordInput';
 export * from './maintenanceRecordUpdate';

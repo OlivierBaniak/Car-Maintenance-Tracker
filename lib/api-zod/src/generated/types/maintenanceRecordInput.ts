@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { MaintenancePart } from './maintenancePart';
 
 export interface MaintenanceRecordInput {
   date: Date;
@@ -22,6 +23,7 @@ export interface MaintenanceRecordInput {
   laborCost: number;
   /** @minimum 0 */
   partsCost: number;
+  partsDetails?: MaintenancePart[];
   /** @minimum 0 */
   otherCost: number;
   isDiy: boolean;

@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { MaintenancePart } from './maintenancePart';
 
 export interface MaintenanceRecord {
   id: number;
@@ -21,6 +22,7 @@ export interface MaintenanceRecord {
   laborCost?: number;
   /** @minimum 0 */
   partsCost?: number;
+  partsDetails: MaintenancePart[];
   /** @minimum 0 */
   otherCost?: number;
   /** @minimum 0 */

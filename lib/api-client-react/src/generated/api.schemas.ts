@@ -74,6 +74,14 @@ export interface VehicleInput {
   distanceUnit?: VehicleInputDistanceUnit;
 }
 
+export interface MaintenancePart {
+  /** @minLength 1 */
+  name: string;
+  /** @minimum 0 */
+  price: number;
+  isUnitemized?: boolean;
+}
+
 export interface MaintenanceRecord {
   id: number;
   date: string;
@@ -89,6 +97,7 @@ export interface MaintenanceRecord {
   laborCost?: number;
   /** @minimum 0 */
   partsCost?: number;
+  partsDetails: MaintenancePart[];
   /** @minimum 0 */
   otherCost?: number;
   /** @minimum 0 */
@@ -117,6 +126,7 @@ export interface MaintenanceRecordInput {
   laborCost: number;
   /** @minimum 0 */
   partsCost: number;
+  partsDetails?: MaintenancePart[];
   /** @minimum 0 */
   otherCost: number;
   isDiy: boolean;

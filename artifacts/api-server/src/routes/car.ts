@@ -309,6 +309,10 @@ router.post("/maintenance-records", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
+  const partsDetails = parsed.data.partsDetails ?? [];
+  const partsCost = parsed.data.partsDetails
+    ? Number(partsDetails.reduce((sum, part) => sum + Math.round(part.price * 100), 0) / 100)
+    : parsed.data.partsCost;
   const [record] = await db
     .insert(maintenanceRecordsTable)
     .values({
@@ -320,9 +324,10 @@ router.post("/maintenance-records", async (req, res): Promise<void> => {
       description: parsed.data.description ?? null,
       provider: parsed.data.provider ?? null,
       laborCost: parsed.data.laborCost,
-      partsCost: parsed.data.partsCost,
+      partsCost,
+      partsDetails,
       otherCost: parsed.data.otherCost,
-      totalCost: parsed.data.laborCost + parsed.data.partsCost + parsed.data.otherCost,
+      totalCost: Number((parsed.data.laborCost + partsCost + parsed.data.otherCost).toFixed(2)),
       currency: await getCurrency(vehicleId),
       isDiy: parsed.data.isDiy ? 1 : 0,
       receiptUrl: parsed.data.receiptUrl ?? null,
@@ -361,6 +366,10 @@ router.patch("/maintenance-records/:id", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
+  const partsDetails = parsed.data.partsDetails;
+  const partsCost = partsDetails
+    ? Number(partsDetails.reduce((sum, part) => sum + Math.round(part.price * 100), 0) / 100)
+    : parsed.data.partsCost;
   const [record] = await db
     .update(maintenanceRecordsTable)
     .set({
@@ -371,9 +380,10 @@ router.patch("/maintenance-records/:id", async (req, res): Promise<void> => {
       description: parsed.data.description ?? null,
       provider: parsed.data.provider ?? null,
       laborCost: parsed.data.laborCost,
-      partsCost: parsed.data.partsCost,
+      partsCost,
+      ...(partsDetails ? { partsDetails } : {}),
       otherCost: parsed.data.otherCost,
-      totalCost: parsed.data.laborCost + parsed.data.partsCost + parsed.data.otherCost,
+      totalCost: Number((parsed.data.laborCost + partsCost + parsed.data.otherCost).toFixed(2)),
       isDiy: parsed.data.isDiy ? 1 : 0,
       receiptUrl: parsed.data.receiptUrl ?? null,
     })

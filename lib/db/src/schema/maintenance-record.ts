@@ -1,7 +1,13 @@
 import { createInsertSchema } from "drizzle-zod";
-import { date, integer, pgTable, real, serial, text, timestamp } from "drizzle-orm/pg-core";
+import { date, integer, jsonb, pgTable, real, serial, text, timestamp } from "drizzle-orm/pg-core";
 import { z } from "zod/v4";
 import { vehiclesTable } from "./vehicle";
+
+export type MaintenancePart = {
+  name: string;
+  price: number;
+  isUnitemized?: boolean;
+};
 
 export const maintenanceRecordsTable = pgTable("maintenance_records", {
   id: serial("id").primaryKey(),
@@ -14,6 +20,7 @@ export const maintenanceRecordsTable = pgTable("maintenance_records", {
   provider: text("provider"),
   laborCost: real("labor_cost").notNull().default(0),
   partsCost: real("parts_cost").notNull().default(0),
+  partsDetails: jsonb("parts_details").$type<MaintenancePart[]>().notNull().default([]),
   otherCost: real("other_cost").notNull().default(0),
   totalCost: real("total_cost").notNull().default(0),
   currency: text("currency").notNull().default("PLN"),

@@ -1,0 +1,1 @@
+- [Custom maintenance text translations](maintenance-text-translations.md) — keep built-in entry translations; leave arbitrary user-entered text unchanged without AI translation.

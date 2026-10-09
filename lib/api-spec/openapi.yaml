@@ -428,7 +428,7 @@ components:
         distanceUnit: { type: string, enum: [km], default: km }
     MaintenanceRecord:
       type: object
-      required: [id, date, mileage, category, title, totalCost, currency, isDiy, createdAt, updatedAt]
+      required: [id, date, mileage, category, title, partsDetails, totalCost, currency, isDiy, createdAt, updatedAt]
       properties:
         id: { type: integer }
         date: { type: string, format: date }
@@ -439,6 +439,9 @@ components:
         provider: { type: ["string", "null"] }
         laborCost: { type: number, minimum: 0 }
         partsCost: { type: number, minimum: 0 }
+        partsDetails:
+          type: array
+          items: { $ref: "#/components/schemas/MaintenancePart" }
         otherCost: { type: number, minimum: 0 }
         totalCost: { type: number, minimum: 0 }
         currency: { type: string }
@@ -446,6 +449,13 @@ components:
         receiptUrl: { type: ["string", "null"], format: uri }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+    MaintenancePart:
+      type: object
+      required: [name, price]
+      properties:
+        name: { type: string, minLength: 1 }
+        price: { type: number, minimum: 0 }
+        isUnitemized: { type: boolean }
     MaintenanceRecordInput:
       type: object
       required: [date, mileage, category, title, laborCost, partsCost, otherCost, isDiy]
@@ -458,6 +468,9 @@ components:
         provider: { type: ["string", "null"] }
         laborCost: { type: number, minimum: 0 }
         partsCost: { type: number, minimum: 0 }
+        partsDetails:
+          type: array
+          items: { $ref: "#/components/schemas/MaintenancePart" }
         otherCost: { type: number, minimum: 0 }
         isDiy: { type: boolean }
         receiptUrl: { type: ["string", "null"], format: uri }

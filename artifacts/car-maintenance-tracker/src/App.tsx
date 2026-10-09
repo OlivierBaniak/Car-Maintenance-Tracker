@@ -16,7 +16,7 @@ import {
   useListFuelEntries, useListMaintenanceRecords, useListReminders, useListVehicles, useUpdateFuelEntry,
   useUpdateMaintenanceRecord, useUpdateReminder, useUpsertVehicle,
 } from '@workspace/api-client-react';
-import type { FuelEntry, MaintenanceRecord, Reminder, Vehicle } from '@workspace/api-client-react';
+import type { FuelEntry, MaintenancePart, MaintenanceRecord, Reminder, Vehicle } from '@workspace/api-client-react';
 import NotFound from '@/pages/not-found';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
@@ -27,6 +27,13 @@ const queryClient = new QueryClient();
 const today = () => new Date().toISOString().slice(0, 10);
 const cx = (...values: Array<string | false | null | undefined>) => values.filter(Boolean).join(' ');
 const activeVehicleStorageKey = 'car-log-vehicle-id';
+const legacyPartsName = '__legacy_parts_total__';
+
+type PartDraft = {
+  name: string;
+  price: string;
+  isUnitemized?: boolean;
+};
 const maintenanceEntryTranslationKeys: Record<string, string> = {
   'Oil & fluids': 'maintenance.entries.categories.oilAndFluids',
   Brakes: 'maintenance.entries.categories.brakes',
@@ -269,22 +276,140 @@ function MaintenancePage() {
 }
 
 function MaintenanceRow({ record, onEdit }: { record: MaintenanceRecord; onEdit: () => void }) {
-  const { t, formatNumber, formatDecimal, formatDate, formatCurrency } = useI18n();
+  const { t, formatNumber, formatDate, formatCurrency } = useI18n();
   const qc = useQueryClient();
   const del = useDeleteMaintenanceRecord();
-  return <div className="group flex flex-col gap-4 border-b border-[hsl(var(--border))] p-5 last:border-0 sm:flex-row sm:items-center sm:px-6"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[hsl(var(--accent))]/25 text-[hsl(var(--primary))]"><Wrench size={18} /></div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold">{translateMaintenanceEntryText(record.title, t)}</h3><span className="rounded-full bg-[hsl(var(--muted))] px-2 py-0.5 text-[10px] font-medium text-[hsl(var(--muted-foreground))]">{translateMaintenanceEntryText(record.category, t)}</span>{record.isDiy && <span className="rounded-full bg-[hsl(var(--chart-3))]/10 px-2 py-0.5 text-[10px] font-medium text-[hsl(var(--chart-3))]">{t('maintenance.diy')}</span>}</div>{record.description && <p className="mt-1 line-clamp-2 text-sm text-[hsl(var(--muted-foreground))]">{translateMaintenanceEntryText(record.description, t)}</p>}<p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">{formatDate(record.date, { day: '2-digit', month: 'short' })} · {formatNumber(record.mileage)} {t('common.km')}{record.provider ? ` · ${record.provider}` : ''}</p></div><div className="flex items-center justify-between gap-4 sm:justify-end"><span className="mono text-sm font-semibold">{formatCurrency(record.totalCost, record.currency)}</span><div className="flex opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100"><Button kind="ghost" className="p-2" onClick={onEdit} testId={`button-edit-maintenance-${record.id}`} aria-label={t('common.edit')}><Pencil size={15} /></Button><Button kind="danger" className="p-2" onClick={() => { if (window.confirm(t('maintenance.deleteConfirm'))) del.mutate({ id: record.id }, { onSuccess: () => { void qc.invalidateQueries({ queryKey: getListMaintenanceRecordsQueryKey() }); void qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() }); } }); }} testId={`button-delete-maintenance-${record.id}`} aria-label={t('maintenance.deleteConfirm')}><Trash2 size={15} /></Button></div></div></div>;
+  return <div className="group flex flex-col gap-4 border-b border-[hsl(var(--border))] p-5 last:border-0 sm:flex-row sm:items-center sm:px-6"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[hsl(var(--accent))]/25 text-[hsl(var(--primary))]"><Wrench size={18} /></div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold">{translateMaintenanceEntryText(record.title, t)}</h3><span className="rounded-full bg-[hsl(var(--muted))] px-2 py-0.5 text-[10px] font-medium text-[hsl(var(--muted-foreground))]">{translateMaintenanceEntryText(record.category, t)}</span>{record.isDiy && <span className="rounded-full bg-[hsl(var(--chart-3))]/10 px-2 py-0.5 text-[10px] font-medium text-[hsl(var(--chart-3))]">{t('maintenance.diy')}</span>}</div>{record.description && <p className="mt-1 line-clamp-2 text-sm text-[hsl(var(--muted-foreground))]">{translateMaintenanceEntryText(record.description, t)}</p>}{record.partsDetails.length > 0 && <ul className="mt-2 space-y-1 text-xs text-[hsl(var(--muted-foreground))]">{record.partsDetails.map((part, index) => <li key={`${part.name}-${index}`} className="flex max-w-md justify-between gap-4"><span>{part.isUnitemized ? t('maintenance.previouslyRecordedParts') : part.name}</span><span className="shrink-0">{formatCurrency(part.price, record.currency)}</span></li>)}</ul>}<p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">{formatDate(record.date, { day: '2-digit', month: 'short' })} · {formatNumber(record.mileage)} {t('common.km')}{record.provider ? ` · ${record.provider}` : ''}</p></div><div className="flex items-center justify-between gap-4 sm:justify-end"><span className="mono text-sm font-semibold">{formatCurrency(record.totalCost, record.currency)}</span><div className="flex opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100"><Button kind="ghost" className="p-2" onClick={onEdit} testId={`button-edit-maintenance-${record.id}`} aria-label={t('common.edit')}><Pencil size={15} /></Button><Button kind="danger" className="p-2" onClick={() => { if (window.confirm(t('maintenance.deleteConfirm'))) del.mutate({ id: record.id }, { onSuccess: () => { void qc.invalidateQueries({ queryKey: getListMaintenanceRecordsQueryKey() }); void qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() }); } }); }} testId={`button-delete-maintenance-${record.id}`} aria-label={t('maintenance.deleteConfirm')}><Trash2 size={15} /></Button></div></div></div>;
 }
 
 function MaintenanceModal({ record, onClose }: { record: MaintenanceRecord | null; onClose: () => void }) {
-  const { t } = useI18n();
+  const { t, formatCurrency } = useI18n();
   const qc = useQueryClient();
   const create = useCreateMaintenanceRecord();
   const update = useUpdateMaintenanceRecord();
   const v = useGetVehicle().data;
-  const [form, setForm] = useState({ date: record?.date?.slice(0, 10) ?? today(), mileage: String(record?.mileage ?? v?.currentMileage ?? ''), category: record?.category ?? t('maintenance.categoryPlaceholder'), title: record?.title ?? '', description: record?.description ?? '', provider: record?.provider ?? '', laborCost: String(record?.laborCost ?? 0), partsCost: String(record?.partsCost ?? 0), otherCost: String(record?.otherCost ?? 0), isDiy: record?.isDiy ?? false });
-  const set = (key: keyof typeof form) => (value: string) => setForm(previous => ({ ...previous, [key]: value }));
-  const submit = (event: React.FormEvent) => { event.preventDefault(); const data = { date: form.date, mileage: Number(form.mileage), category: form.category, title: form.title, description: form.description || null, provider: form.provider || null, laborCost: Number(form.laborCost), partsCost: Number(form.partsCost), otherCost: Number(form.otherCost), isDiy: form.isDiy, receiptUrl: null }; const done = () => { void qc.invalidateQueries({ queryKey: getListMaintenanceRecordsQueryKey() }); void qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() }); onClose(); }; if (record) update.mutate({ id: record.id, data }, { onSuccess: done }); else create.mutate({ data }, { onSuccess: done }); };
-  return <Modal title={record ? t('maintenance.editService') : t('maintenance.logService')} onClose={onClose}><form onSubmit={submit} className="grid gap-4"><div className="grid gap-4 sm:grid-cols-2"><Field label={t('modal.date')} name="maintenance-date" type="date" value={form.date} onChange={set('date')} required /><Field label={t('modal.mileage')} name="maintenance-mileage" type="number" value={form.mileage} onChange={set('mileage')} required min="0" /></div><div className="grid gap-4 sm:grid-cols-2"><Field label={t('maintenance.whatDone')} name="maintenance-title" value={form.title} onChange={set('title')} placeholder={t('maintenance.titlePlaceholder')} required /><Field label={t('common.category')} name="maintenance-category" value={form.category} onChange={set('category')} placeholder={t('maintenance.categoryPlaceholder')} required /></div><div className="grid gap-4 sm:grid-cols-3"><Field label={t('maintenance.labour')} name="maintenance-labor" type="number" step="0.01" value={form.laborCost} onChange={set('laborCost')} min="0" /><Field label={t('maintenance.parts')} name="maintenance-parts" type="number" step="0.01" value={form.partsCost} onChange={set('partsCost')} min="0" /><Field label={t('maintenance.other')} name="maintenance-other" type="number" step="0.01" value={form.otherCost} onChange={set('otherCost')} min="0" /></div><Field label={t('modal.provider', { optional: t('common.optional') })} name="maintenance-provider" value={form.provider} onChange={set('provider')} placeholder={t('maintenance.providerPlaceholder')} /><label className="flex items-center gap-3 rounded-xl bg-[hsl(var(--muted))] p-3 text-sm"><input data-testid="input-maintenance-diy" type="checkbox" checked={form.isDiy} onChange={event => setForm(previous => ({ ...previous, isDiy: event.target.checked }))} className="h-4 w-4 accent-[hsl(var(--primary))]" /> {t('maintenance.didItYourself')}</label><label className="grid gap-1.5 text-sm font-medium">{t('maintenance.notes')}<textarea aria-label={t('maintenance.notes')} data-testid="input-maintenance-description" value={form.description} onChange={event => setForm(previous => ({ ...previous, description: event.target.value }))} rows={3} placeholder={t('maintenance.notesPlaceholder')} className="resize-none rounded-xl border border-[hsl(var(--input))] bg-[hsl(var(--card))] p-3 text-sm outline-none focus:border-[hsl(var(--primary))]" /></label><div className="mt-2 flex justify-end gap-2"><Button kind="ghost" onClick={onClose}>{t('common.cancel')}</Button><Button type="submit" disabled={create.isPending || update.isPending} testId="button-save-maintenance">{create.isPending || update.isPending ? t('common.saving') : record ? t('common.saveChanges') : t('maintenance.saveService')}</Button></div></form></Modal>;
+  const existingParts: PartDraft[] = record?.partsDetails.length
+    ? record.partsDetails.map(part => ({
+      name: part.name,
+      price: String(part.price),
+      isUnitemized: part.isUnitemized,
+    }))
+    : record && (record.partsCost ?? 0) > 0
+      ? [{ name: legacyPartsName, price: String(record.partsCost ?? 0), isUnitemized: true }]
+      : [];
+  const [form, setForm] = useState(() => ({
+    date: record?.date?.slice(0, 10) ?? today(),
+    mileage: String(record?.mileage ?? v?.currentMileage ?? ''),
+    category: record?.category ?? t('maintenance.categoryPlaceholder'),
+    title: record?.title ?? '',
+    description: record?.description ?? '',
+    provider: record?.provider ?? '',
+    laborCost: String(record?.laborCost ?? 0),
+    otherCost: String(record?.otherCost ?? 0),
+    parts: existingParts,
+    isDiy: record?.isDiy ?? false,
+  }));
+  const set = (key: 'date' | 'mileage' | 'category' | 'title' | 'description' | 'provider' | 'laborCost' | 'otherCost') =>
+    (value: string) => setForm(previous => ({ ...previous, [key]: value }));
+  const updatePart = (index: number, key: 'name' | 'price', value: string) => {
+    setForm(previous => ({
+      ...previous,
+      parts: previous.parts.map((part, partIndex) =>
+        partIndex === index ? { ...part, [key]: value } : part,
+      ),
+    }));
+  };
+  const addPart = () => setForm(previous => ({
+    ...previous,
+    parts: [...previous.parts, { name: '', price: '' }],
+  }));
+  const removePart = (index: number) => setForm(previous => ({
+    ...previous,
+    parts: previous.parts.filter((_, partIndex) => partIndex !== index),
+  }));
+  const partsCost = form.parts.reduce(
+    (sum, part) => sum + Math.round((Number(part.price) || 0) * 100),
+    0,
+  ) / 100;
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    const partsDetails: MaintenancePart[] = form.parts.map(part => ({
+      name: part.isUnitemized ? legacyPartsName : part.name.trim(),
+      price: Math.round(Number(part.price) * 100) / 100,
+      ...(part.isUnitemized ? { isUnitemized: true } : {}),
+    }));
+    const data = {
+      date: form.date,
+      mileage: Number(form.mileage),
+      category: form.category,
+      title: form.title,
+      description: form.description || null,
+      provider: form.provider || null,
+      laborCost: Number(form.laborCost),
+      partsCost,
+      partsDetails,
+      otherCost: Number(form.otherCost),
+      isDiy: form.isDiy,
+      receiptUrl: null,
+    };
+    const done = () => {
+      void qc.invalidateQueries({ queryKey: getListMaintenanceRecordsQueryKey() });
+      void qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() });
+      onClose();
+    };
+    if (record) update.mutate({ id: record.id, data }, { onSuccess: done });
+    else create.mutate({ data }, { onSuccess: done });
+  };
+  return <Modal title={record ? t('maintenance.editService') : t('maintenance.logService')} onClose={onClose}>
+    <form onSubmit={submit} className="grid gap-4">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label={t('modal.date')} name="maintenance-date" type="date" value={form.date} onChange={set('date')} required />
+        <Field label={t('modal.mileage')} name="maintenance-mileage" type="number" value={form.mileage} onChange={set('mileage')} required min="0" />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label={t('maintenance.whatDone')} name="maintenance-title" value={form.title} onChange={set('title')} placeholder={t('maintenance.titlePlaceholder')} required />
+        <Field label={t('common.category')} name="maintenance-category" value={form.category} onChange={set('category')} placeholder={t('maintenance.categoryPlaceholder')} required />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label={t('maintenance.labour')} name="maintenance-labor" type="number" step="0.01" value={form.laborCost} onChange={set('laborCost')} min="0" />
+        <Field label={t('maintenance.other')} name="maintenance-other" type="number" step="0.01" value={form.otherCost} onChange={set('otherCost')} min="0" />
+      </div>
+      <section className="grid gap-3 rounded-xl border border-[hsl(var(--border))] p-4" aria-label={t('maintenance.parts')}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-sm font-semibold">{t('maintenance.parts')}</h3>
+          <Button kind="outline" onClick={addPart} testId="button-add-maintenance-part"><Plus size={15} /> {t('maintenance.addPart')}</Button>
+        </div>
+        {form.parts.length === 0 && <p className="text-sm text-[hsl(var(--muted-foreground))]">{t('maintenance.noPartsAdded')}</p>}
+        {form.parts.map((part, index) => <div key={index} className="grid gap-3 rounded-lg bg-[hsl(var(--muted))]/55 p-3 sm:grid-cols-[minmax(0,1fr)_140px_36px] sm:items-end">
+          <label className="grid min-w-0 gap-1.5 text-sm font-medium">
+            {t('maintenance.partName')} · {t('maintenance.partLineItem', { number: index + 1 })}
+            <input
+              data-testid={`input-maintenance-part-name-${index}`}
+              value={part.isUnitemized ? t('maintenance.previouslyRecordedParts') : part.name}
+              onChange={event => updatePart(index, 'name', event.target.value)}
+              placeholder={t('maintenance.partNamePlaceholder')}
+              readOnly={Boolean(part.isUnitemized)}
+              required
+              className="h-10 w-full rounded-xl border border-[hsl(var(--input))] bg-[hsl(var(--card))] px-3 text-sm font-normal outline-none focus:border-[hsl(var(--primary))] read-only:text-[hsl(var(--muted-foreground))]"
+            />
+          </label>
+          <Field label={t('maintenance.partPrice')} name={`maintenance-part-price-${index}`} type="number" step="0.01" value={part.price} onChange={value => updatePart(index, 'price', value)} required min="0" />
+          <Button kind="ghost" className="p-2 text-[hsl(var(--destructive))]" onClick={() => removePart(index)} aria-label={t('maintenance.removePart')} testId={`button-remove-maintenance-part-${index}`}><Trash2 size={16} /></Button>
+        </div>)}
+        <div className="flex items-center justify-between border-t border-[hsl(var(--border))] pt-3 text-sm">
+          <span className="font-medium">{t('maintenance.partsTotal')}</span>
+          <span className="mono font-semibold">{formatCurrency(partsCost, record?.currency ?? v?.currency ?? 'PLN')}</span>
+        </div>
+      </section>
+      <Field label={t('modal.provider', { optional: t('common.optional') })} name="maintenance-provider" value={form.provider} onChange={set('provider')} placeholder={t('maintenance.providerPlaceholder')} />
+      <label className="flex items-center gap-3 rounded-xl bg-[hsl(var(--muted))] p-3 text-sm"><input data-testid="input-maintenance-diy" type="checkbox" checked={form.isDiy} onChange={event => setForm(previous => ({ ...previous, isDiy: event.target.checked }))} className="h-4 w-4 accent-[hsl(var(--primary))]" /> {t('maintenance.didItYourself')}</label>
+      <label className="grid gap-1.5 text-sm font-medium">{t('maintenance.notes')}<textarea aria-label={t('maintenance.notes')} data-testid="input-maintenance-description" value={form.description} onChange={event => setForm(previous => ({ ...previous, description: event.target.value }))} rows={3} placeholder={t('maintenance.notesPlaceholder')} className="resize-none rounded-xl border border-[hsl(var(--input))] bg-[hsl(var(--card))] p-3 text-sm outline-none focus:border-[hsl(var(--primary))]" /></label>
+      <div className="mt-2 flex justify-end gap-2">
+        <Button kind="ghost" onClick={onClose}>{t('common.cancel')}</Button>
+        <Button type="submit" disabled={create.isPending || update.isPending} testId="button-save-maintenance">{create.isPending || update.isPending ? t('common.saving') : record ? t('common.saveChanges') : t('maintenance.saveService')}</Button>
+      </div>
+    </form>
+  </Modal>;
 }
 
 function FuelPage() {

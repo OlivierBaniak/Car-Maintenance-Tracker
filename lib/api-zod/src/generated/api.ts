@@ -256,6 +256,9 @@ export const listMaintenanceRecordsResponseLaborCostMin = 0;
 
 export const listMaintenanceRecordsResponsePartsCostMin = 0;
 
+
+export const listMaintenanceRecordsResponsePartsDetailsItemPriceMin = 0;
+
 export const listMaintenanceRecordsResponseOtherCostMin = 0;
 
 export const listMaintenanceRecordsResponseTotalCostMin = 0;
@@ -272,6 +275,11 @@ export const ListMaintenanceRecordsResponseItem = zod.object({
   "provider": zod.string().nullish(),
   "laborCost": zod.number().min(listMaintenanceRecordsResponseLaborCostMin).optional(),
   "partsCost": zod.number().min(listMaintenanceRecordsResponsePartsCostMin).optional(),
+  "partsDetails": zod.array(zod.object({
+  "name": zod.string().min(1),
+  "price": zod.number().min(listMaintenanceRecordsResponsePartsDetailsItemPriceMin),
+  "isUnitemized": zod.boolean().optional()
+})),
   "otherCost": zod.number().min(listMaintenanceRecordsResponseOtherCostMin).optional(),
   "totalCost": zod.number().min(listMaintenanceRecordsResponseTotalCostMin),
   "currency": zod.string(),
@@ -294,6 +302,9 @@ export const createMaintenanceRecordBodyLaborCostMin = 0;
 
 export const createMaintenanceRecordBodyPartsCostMin = 0;
 
+
+export const createMaintenanceRecordBodyPartsDetailsItemPriceMin = 0;
+
 export const createMaintenanceRecordBodyOtherCostMin = 0;
 
 
@@ -307,6 +318,11 @@ export const CreateMaintenanceRecordBody = zod.object({
   "provider": zod.string().nullish(),
   "laborCost": zod.number().min(createMaintenanceRecordBodyLaborCostMin),
   "partsCost": zod.number().min(createMaintenanceRecordBodyPartsCostMin),
+  "partsDetails": zod.array(zod.object({
+  "name": zod.string().min(1),
+  "price": zod.number().min(createMaintenanceRecordBodyPartsDetailsItemPriceMin),
+  "isUnitemized": zod.boolean().optional()
+})).optional(),
   "otherCost": zod.number().min(createMaintenanceRecordBodyOtherCostMin),
   "isDiy": zod.boolean(),
   "receiptUrl": zod.string().url().nullish()
@@ -317,6 +333,9 @@ export const createMaintenanceRecordResponseMileageMin = 0;
 export const createMaintenanceRecordResponseLaborCostMin = 0;
 
 export const createMaintenanceRecordResponsePartsCostMin = 0;
+
+
+export const createMaintenanceRecordResponsePartsDetailsItemPriceMin = 0;
 
 export const createMaintenanceRecordResponseOtherCostMin = 0;
 
@@ -334,6 +353,11 @@ export const CreateMaintenanceRecordResponse = zod.object({
   "provider": zod.string().nullish(),
   "laborCost": zod.number().min(createMaintenanceRecordResponseLaborCostMin).optional(),
   "partsCost": zod.number().min(createMaintenanceRecordResponsePartsCostMin).optional(),
+  "partsDetails": zod.array(zod.object({
+  "name": zod.string().min(1),
+  "price": zod.number().min(createMaintenanceRecordResponsePartsDetailsItemPriceMin),
+  "isUnitemized": zod.boolean().optional()
+})),
   "otherCost": zod.number().min(createMaintenanceRecordResponseOtherCostMin).optional(),
   "totalCost": zod.number().min(createMaintenanceRecordResponseTotalCostMin),
   "currency": zod.string(),
@@ -360,6 +384,9 @@ export const getMaintenanceRecordResponseLaborCostMin = 0;
 
 export const getMaintenanceRecordResponsePartsCostMin = 0;
 
+
+export const getMaintenanceRecordResponsePartsDetailsItemPriceMin = 0;
+
 export const getMaintenanceRecordResponseOtherCostMin = 0;
 
 export const getMaintenanceRecordResponseTotalCostMin = 0;
@@ -376,6 +403,11 @@ export const GetMaintenanceRecordResponse = zod.object({
   "provider": zod.string().nullish(),
   "laborCost": zod.number().min(getMaintenanceRecordResponseLaborCostMin).optional(),
   "partsCost": zod.number().min(getMaintenanceRecordResponsePartsCostMin).optional(),
+  "partsDetails": zod.array(zod.object({
+  "name": zod.string().min(1),
+  "price": zod.number().min(getMaintenanceRecordResponsePartsDetailsItemPriceMin),
+  "isUnitemized": zod.boolean().optional()
+})),
   "otherCost": zod.number().min(getMaintenanceRecordResponseOtherCostMin).optional(),
   "totalCost": zod.number().min(getMaintenanceRecordResponseTotalCostMin),
   "currency": zod.string(),
@@ -404,6 +436,9 @@ export const updateMaintenanceRecordBodyOneLaborCostMin = 0;
 
 export const updateMaintenanceRecordBodyOnePartsCostMin = 0;
 
+
+export const updateMaintenanceRecordBodyOnePartsDetailsItemPriceMin = 0;
+
 export const updateMaintenanceRecordBodyOneOtherCostMin = 0;
 
 
@@ -417,6 +452,11 @@ export const UpdateMaintenanceRecordBody = zod.object({
   "provider": zod.string().nullish(),
   "laborCost": zod.number().min(updateMaintenanceRecordBodyOneLaborCostMin),
   "partsCost": zod.number().min(updateMaintenanceRecordBodyOnePartsCostMin),
+  "partsDetails": zod.array(zod.object({
+  "name": zod.string().min(1),
+  "price": zod.number().min(updateMaintenanceRecordBodyOnePartsDetailsItemPriceMin),
+  "isUnitemized": zod.boolean().optional()
+})).optional(),
   "otherCost": zod.number().min(updateMaintenanceRecordBodyOneOtherCostMin),
   "isDiy": zod.boolean(),
   "receiptUrl": zod.string().url().nullish()
@@ -427,6 +467,9 @@ export const updateMaintenanceRecordResponseMileageMin = 0;
 export const updateMaintenanceRecordResponseLaborCostMin = 0;
 
 export const updateMaintenanceRecordResponsePartsCostMin = 0;
+
+
+export const updateMaintenanceRecordResponsePartsDetailsItemPriceMin = 0;
 
 export const updateMaintenanceRecordResponseOtherCostMin = 0;
 
@@ -444,6 +487,11 @@ export const UpdateMaintenanceRecordResponse = zod.object({
   "provider": zod.string().nullish(),
   "laborCost": zod.number().min(updateMaintenanceRecordResponseLaborCostMin).optional(),
   "partsCost": zod.number().min(updateMaintenanceRecordResponsePartsCostMin).optional(),
+  "partsDetails": zod.array(zod.object({
+  "name": zod.string().min(1),
+  "price": zod.number().min(updateMaintenanceRecordResponsePartsDetailsItemPriceMin),
+  "isUnitemized": zod.boolean().optional()
+})),
   "otherCost": zod.number().min(updateMaintenanceRecordResponseOtherCostMin).optional(),
   "totalCost": zod.number().min(updateMaintenanceRecordResponseTotalCostMin),
   "currency": zod.string(),
