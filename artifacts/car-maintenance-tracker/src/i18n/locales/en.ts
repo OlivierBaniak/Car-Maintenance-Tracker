@@ -97,6 +97,25 @@ export const en = {
     notes: 'Notes',
     notesPlaceholder: 'Anything worth remembering...',
     saveService: 'Save service',
+    entries: {
+      categories: {
+        oilAndFluids: 'Oil & fluids',
+        brakes: 'Brakes',
+        tires: 'Tires',
+      },
+      annualService: {
+        title: 'Annual service',
+        description: 'Oil, oil filter and cabin filter replaced.',
+      },
+      frontBrakePads: {
+        title: 'Front brake pads',
+        description: 'Replaced front pads and cleaned calipers.',
+      },
+      winterTireSwap: {
+        title: 'Winter tire swap',
+        description: 'Swapped and balanced winter wheels.',
+      },
+    },
   },
   fuel: {
     eyebrow: 'The miles between',

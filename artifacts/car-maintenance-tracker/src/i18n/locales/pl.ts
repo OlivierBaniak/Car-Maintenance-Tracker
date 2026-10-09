@@ -99,6 +99,25 @@ export const pl: Translation = {
     notes: 'Notatki',
     notesPlaceholder: 'Co warto zapamiętać...',
     saveService: 'Zapisz serwis',
+    entries: {
+      categories: {
+        oilAndFluids: 'Oleje i płyny',
+        brakes: 'Hamulce',
+        tires: 'Opony',
+      },
+      annualService: {
+        title: 'Coroczny przegląd',
+        description: 'Wymieniono olej, filtr oleju i filtr kabinowy.',
+      },
+      frontBrakePads: {
+        title: 'Przednie klocki hamulcowe',
+        description: 'Wymieniono przednie klocki i oczyszczono zaciski.',
+      },
+      winterTireSwap: {
+        title: 'Wymiana opon na zimowe',
+        description: 'Założono i wyważono koła zimowe.',
+      },
+    },
   },
   fuel: {
     eyebrow: 'Kilometry pomiędzy',
