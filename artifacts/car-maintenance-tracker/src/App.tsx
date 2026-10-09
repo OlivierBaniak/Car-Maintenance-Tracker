@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { Link, Route, Router as WouterRouter, Switch, useLocation } from 'wouter';
 import {
@@ -9,12 +9,14 @@ import {
 import {
   getGetActivityQueryKey, getGetDashboardQueryKey, getGetVehicleQueryKey,
   getListFuelEntriesQueryKey, getListMaintenanceRecordsQueryKey, getListRemindersQueryKey,
+  getListVehiclesQueryKey,
   useCreateFuelEntry, useCreateMaintenanceRecord, useCreateReminder, useDeleteFuelEntry,
+  useCreateVehicle,
   useDeleteMaintenanceRecord, useDeleteReminder, useGetActivity, useGetDashboard, useGetVehicle,
-  useListFuelEntries, useListMaintenanceRecords, useListReminders, useUpdateFuelEntry,
+  useListFuelEntries, useListMaintenanceRecords, useListReminders, useListVehicles, useUpdateFuelEntry,
   useUpdateMaintenanceRecord, useUpdateReminder, useUpsertVehicle,
 } from '@workspace/api-client-react';
-import type { FuelEntry, MaintenanceRecord, Reminder } from '@workspace/api-client-react';
+import type { FuelEntry, MaintenanceRecord, Reminder, Vehicle } from '@workspace/api-client-react';
 import NotFound from '@/pages/not-found';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
@@ -24,6 +26,32 @@ import { I18nProvider, useI18n, type Locale } from '@/i18n';
 const queryClient = new QueryClient();
 const today = () => new Date().toISOString().slice(0, 10);
 const cx = (...values: Array<string | false | null | undefined>) => values.filter(Boolean).join(' ');
+const activeVehicleStorageKey = 'car-log-vehicle-id';
+
+type VehicleSelectionContextValue = {
+  activeVehicleId: string | null;
+  selectVehicle: (id: string) => void;
+};
+const VehicleSelectionContext = createContext<VehicleSelectionContextValue | null>(null);
+
+function useVehicleSelection() {
+  const context = useContext(VehicleSelectionContext);
+  if (!context) throw new Error('useVehicleSelection must be used within VehicleSelectionProvider');
+  return context;
+}
+
+function VehicleSelectionProvider({ children }: { children: React.ReactNode }) {
+  const qc = useQueryClient();
+  const [activeVehicleId, setActiveVehicleId] = useState<string | null>(() =>
+    typeof window === 'undefined' ? null : window.localStorage.getItem(activeVehicleStorageKey),
+  );
+  const selectVehicle = (id: string) => {
+    window.localStorage.setItem(activeVehicleStorageKey, id);
+    setActiveVehicleId(id);
+    void qc.invalidateQueries();
+  };
+  return <VehicleSelectionContext.Provider value={{ activeVehicleId, selectVehicle }}>{children}</VehicleSelectionContext.Provider>;
+}
 
 function Button({ children, onClick, kind = 'primary', className = '', type = 'button', disabled = false, testId }: {
   children: React.ReactNode;
@@ -94,7 +122,20 @@ function Shell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { t, formatDate } = useI18n();
   const vehicleQuery = useGetVehicle();
-  const vehicle = vehicleQuery.data;
+  const vehiclesQuery = useListVehicles();
+  const { activeVehicleId, selectVehicle } = useVehicleSelection();
+  const queriedVehicle = vehicleQuery.data;
+  const vehicle = queriedVehicle && (!activeVehicleId || String(queriedVehicle.id) === activeVehicleId) ? queriedVehicle : undefined;
+  const vehicles = vehiclesQuery.data ?? [];
+  const selectedVehicleId = activeVehicleId ?? (vehicle?.id ? String(vehicle.id) : (vehicles[0] ? String(vehicles[0].id) : ''));
+  useEffect(() => {
+    if (vehiclesQuery.isLoading || vehiclesQuery.isFetching) return;
+    if (!vehicles.length && activeVehicleId) selectVehicle('');
+    else if (!activeVehicleId && vehicles[0]) selectVehicle(String(vehicles[0].id));
+    else if (activeVehicleId && vehicles.length && !vehicles.some(item => String(item.id) === activeVehicleId)) {
+      selectVehicle(String(vehicles[0].id));
+    }
+  }, [activeVehicleId, vehicles, vehiclesQuery.isFetching, vehiclesQuery.isLoading]);
   const nav = [
     { href: '/', key: 'overview', label: t('navigation.overview'), icon: LayoutDashboard },
     { href: '/maintenance', key: 'maintenance', label: t('navigation.maintenance'), icon: Wrench },
@@ -138,12 +179,22 @@ function Shell({ children }: { children: React.ReactNode }) {
         <button aria-label={t('shell.openMenu')} className="text-[hsl(var(--muted-foreground))] lg:hidden" onClick={() => setMobileOpen(true)} data-testid="button-open-menu"><Menu size={21} /></button>
         <div className="hidden items-center gap-2 text-xs text-[hsl(var(--muted-foreground))] sm:flex"><span className="h-2 w-2 rounded-full bg-[hsl(var(--chart-3))]" /> {t('shell.upToDate')}</div>
         <div className="ml-auto flex items-center gap-3">
+          {vehicles.length > 0 && <label className="flex max-w-[180px] items-center rounded-full border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 py-1.5 text-xs text-[hsl(var(--muted-foreground))] sm:max-w-[230px]">
+            <span className="sr-only">{t('shell.selectVehicle')}</span>
+            <select aria-label={t('shell.selectVehicle')} data-testid="select-active-vehicle" value={selectedVehicleId} onChange={event => selectVehicle(event.target.value)} className="w-full cursor-pointer truncate bg-transparent font-semibold text-[hsl(var(--foreground))] outline-none">
+              {vehicles.map(item => <option key={item.id} value={item.id}>{item.year} {item.make} {item.model}</option>)}
+            </select>
+          </label>}
           <LanguageSwitcher />
           <div className="hidden items-center gap-2 rounded-full border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 py-2 text-xs text-[hsl(var(--muted-foreground))] md:flex"><CalendarDays size={14} /> {formatDate(new Date().toISOString(), { weekday: 'short', day: 'numeric', month: 'short' })}</div>
           <Link href="/vehicle" className="grid h-9 w-9 place-items-center rounded-full bg-[hsl(var(--primary))] text-xs font-bold text-[hsl(var(--accent))]" data-testid="link-header-settings">MC</Link>
         </div>
       </header>
-      <div className="mx-auto max-w-[1440px] px-5 py-8 md:px-10 md:py-10">{children}</div>
+      <div className="mx-auto max-w-[1440px] px-5 py-8 md:px-10 md:py-10">
+        {activeVehicleId && (!vehicle || String(vehicle.id) !== activeVehicleId)
+          ? <div className="space-y-7" aria-live="polite" aria-busy="true"><Skeleton className="h-28 w-3/4" /><div className="grid gap-4 md:grid-cols-3"><Skeleton className="h-32" /><Skeleton className="h-32" /><Skeleton className="h-32" /></div><Skeleton className="h-80" /></div>
+          : children}
+      </div>
     </main>
   </div>;
 }
@@ -285,15 +336,81 @@ function ReminderModal({ reminder, onClose }: { reminder: Reminder | null; onClo
 function VehiclePage() {
   const { t, formatNumber } = useI18n();
   const q = useGetVehicle();
+  const vehiclesQuery = useListVehicles();
   const qc = useQueryClient();
+  const { activeVehicleId, selectVehicle } = useVehicleSelection();
   const update = useUpsertVehicle();
-  const v = q.data;
-  const [editing, setEditing] = useState(!v);
-  const [form, setForm] = useState({ make: v?.make ?? '', model: v?.model ?? '', year: String(v?.year ?? new Date().getFullYear()), trim: v?.trim ?? '', plate: v?.licensePlate ?? '', vin: v?.vin ?? '', purchase: v?.purchaseDate?.slice(0, 10) ?? '', mileage: String(v?.currentMileage ?? ''), currency: v?.currency ?? 'PLN' });
-  useEffect(() => { if (v) { setForm({ make: v.make, model: v.model, year: String(v.year), trim: v.trim ?? '', plate: v.licensePlate ?? '', vin: v.vin ?? '', purchase: v.purchaseDate?.slice(0, 10) ?? '', mileage: String(v.currentMileage), currency: v.currency }); setEditing(false); } }, [v]);
+  const create = useCreateVehicle();
+  const v = q.data && (!activeVehicleId || String(q.data.id) === activeVehicleId) ? q.data : undefined;
+  const [editing, setEditing] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const emptyForm = () => ({ make: '', model: '', year: String(new Date().getFullYear()), trim: '', plate: '', vin: '', purchase: '', mileage: '0', currency: 'PLN' });
+  const [form, setForm] = useState(emptyForm);
+  const toForm = (vehicle: Vehicle) => ({ make: vehicle.make, model: vehicle.model, year: String(vehicle.year), trim: vehicle.trim ?? '', plate: vehicle.licensePlate ?? '', vin: vehicle.vin ?? '', purchase: vehicle.purchaseDate?.slice(0, 10) ?? '', mileage: String(vehicle.currentMileage), currency: vehicle.currency });
+  useEffect(() => {
+    if (adding) return;
+    if (v) {
+      setForm(toForm(v));
+      setEditing(false);
+    } else if (q.isError && (vehiclesQuery.data?.length ?? 0) === 0) {
+      setForm(emptyForm());
+      setEditing(true);
+    }
+  }, [v, activeVehicleId, adding, q.isError, vehiclesQuery.data]);
   const set = (key: keyof typeof form) => (value: string) => setForm(previous => ({ ...previous, [key]: value }));
-  const submit = (event: React.FormEvent) => { event.preventDefault(); update.mutate({ data: { make: form.make, model: form.model, year: Number(form.year), trim: form.trim || null, licensePlate: form.plate || null, vin: form.vin || null, purchaseDate: form.purchase || null, currentMileage: Number(form.mileage), currency: form.currency, distanceUnit: 'km' } }, { onSuccess: () => { setEditing(false); void qc.invalidateQueries({ queryKey: getGetVehicleQueryKey() }); void qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() }); } }); };
-  return <><PageHeading eyebrow={t('vehicle.eyebrow')} title={t('vehicle.title')} description={t('vehicle.description')} action={v && !editing ? <Button kind="outline" onClick={() => setEditing(true)} testId="button-edit-vehicle"><Pencil size={16} /> {t('vehicle.editDetails')}</Button> : undefined} />{q.isLoading ? <Skeleton className="h-96" /> : <div className="grid gap-6 lg:grid-cols-[1fr_340px]"><form onSubmit={submit} className="rounded-2xl border border-[hsl(var(--card-border))] bg-[hsl(var(--card))] p-6 md:p-8"><div className="mb-7 flex items-center gap-4 border-b border-[hsl(var(--border))] pb-6"><div className="grid h-14 w-14 place-items-center rounded-2xl bg-[hsl(var(--accent))]/30 text-[hsl(var(--primary))]"><CarFront size={26} /></div><div><p className="mono text-[10px] uppercase tracking-[.16em] text-[hsl(var(--muted-foreground))]">{t('vehicle.identityCard')}</p><h2 className="font-[var(--app-font-serif)] text-2xl font-semibold">{v ? `${v.make} ${v.model}` : t('vehicle.addVehicle')}</h2></div></div><div className="grid gap-4 sm:grid-cols-2"><Field label={t('vehicle.make')} name="vehicle-make" value={form.make} onChange={set('make')} placeholder={t('vehicle.makePlaceholder')} required /><Field label={t('vehicle.model')} name="vehicle-model" value={form.model} onChange={set('model')} placeholder={t('vehicle.modelPlaceholder')} required /><Field label={t('vehicle.year')} name="vehicle-year" type="number" value={form.year} onChange={set('year')} required min="1886" /><Field label={t('vehicle.trim', { optional: t('common.optional') })} name="vehicle-trim" value={form.trim} onChange={set('trim')} placeholder={t('vehicle.trimPlaceholder')} /><Field label={t('vehicle.currentMileage')} name="vehicle-mileage" type="number" value={form.mileage} onChange={set('mileage')} required min="0" /><SelectField label={t('vehicle.currency')} name="vehicle-currency" value={form.currency} onChange={set('currency')} hint={t('vehicle.currencyHint')} options={[{ value: 'PLN', label: t('vehicle.currencyOptions.pln') }, { value: 'EUR', label: t('vehicle.currencyOptions.eur') }, { value: 'USD', label: t('vehicle.currencyOptions.usd') }, { value: 'GBP', label: t('vehicle.currencyOptions.gbp') }]} /><Field label={t('vehicle.licensePlate')} name="vehicle-plate" value={form.plate} onChange={set('plate')} placeholder={t('vehicle.licensePlatePlaceholder')} /><Field label={t('vehicle.vin')} name="vehicle-vin" value={form.vin} onChange={set('vin')} placeholder={t('vehicle.vinPlaceholder')} /><Field label={t('vehicle.purchaseDate')} name="vehicle-purchase-date" type="date" value={form.purchase} onChange={set('purchase')} /></div>{editing && <div className="mt-7 flex justify-end gap-2">{v && <Button kind="ghost" onClick={() => setEditing(false)}>{t('common.cancel')}</Button>}<Button type="submit" disabled={update.isPending} testId="button-save-vehicle">{update.isPending ? t('common.saving') : v ? t('common.saveChanges') : t('vehicle.saveVehicle')}</Button></div>}</form><div className="space-y-4"><div className="rounded-2xl bg-[hsl(var(--primary))] p-6 text-[hsl(var(--primary-foreground))]"><Gauge className="mb-8 text-[hsl(var(--accent))]" size={22} /><p className="mono text-[10px] uppercase tracking-[.16em] text-[hsl(var(--primary-foreground))]/55">{t('vehicle.currentMileageCard')}</p><p className="mt-2 font-[var(--app-font-serif)] text-4xl font-semibold">{v?.currentMileage !== undefined ? formatNumber(v.currentMileage) : '—'} <span className="text-base font-normal text-[hsl(var(--primary-foreground))]/60">{t('common.km')}</span></p></div><div className="rounded-2xl border border-[hsl(var(--card-border))] bg-[hsl(var(--card))] p-6"><p className="mono text-[10px] uppercase tracking-[.16em] text-[hsl(var(--muted-foreground))]">{t('vehicle.littleNote')}</p><p className="mt-3 text-sm leading-relaxed text-[hsl(var(--muted-foreground))]">{t('vehicle.privateRecord')}</p></div></div></div>}</>;
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    const data = { make: form.make, model: form.model, year: Number(form.year), trim: form.trim || null, licensePlate: form.plate || null, vin: form.vin || null, purchaseDate: form.purchase || null, currentMileage: Number(form.mileage), currency: form.currency, distanceUnit: 'km' as const };
+    const finish = (vehicle: Vehicle) => {
+      setAdding(false);
+      setEditing(false);
+      void qc.invalidateQueries({ queryKey: getListVehiclesQueryKey() });
+      selectVehicle(String(vehicle.id));
+    };
+    if (adding || !v) create.mutate({ data }, { onSuccess: finish });
+    else update.mutate({ data }, { onSuccess: () => { setEditing(false); void qc.invalidateQueries(); } });
+  };
+  const startAdding = () => { setForm(emptyForm()); setAdding(true); setEditing(true); };
+  const cancelAdding = () => { setAdding(false); setEditing(false); };
+  const busy = q.isLoading || (q.isFetching && !v) || vehiclesQuery.isLoading;
+  return <>
+    <PageHeading
+      eyebrow={t('vehicle.eyebrow')}
+      title={t('vehicle.title')}
+      description={t('vehicle.description')}
+      action={<div className="flex flex-wrap gap-2">
+        {v && !editing && <Button kind="outline" onClick={() => setEditing(true)} testId="button-edit-vehicle"><Pencil size={16} /> {t('vehicle.editDetails')}</Button>}
+        {!adding && <Button kind={v ? 'primary' : 'outline'} onClick={startAdding} testId="button-add-another-vehicle"><Plus size={16} /> {t('vehicle.addAnotherVehicle')}</Button>}
+      </div>}
+    />
+    {busy ? <Skeleton className="h-96" /> : <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+      <form onSubmit={submit} className="rounded-2xl border border-[hsl(var(--card-border))] bg-[hsl(var(--card))] p-6 md:p-8">
+        <div className="mb-7 flex items-center gap-4 border-b border-[hsl(var(--border))] pb-6">
+          <div className="grid h-14 w-14 place-items-center rounded-2xl bg-[hsl(var(--accent))]/30 text-[hsl(var(--primary))]"><CarFront size={26} /></div>
+          <div><p className="mono text-[10px] uppercase tracking-[.16em] text-[hsl(var(--muted-foreground))]">{t('vehicle.identityCard')}</p><h2 className="font-[var(--app-font-serif)] text-2xl font-semibold">{adding ? t('vehicle.addVehicle') : v ? `${v.make} ${v.model}` : t('vehicle.addVehicle')}</h2></div>
+        </div>
+        <fieldset disabled={!editing} className="grid gap-4 sm:grid-cols-2 disabled:opacity-80">
+          <Field label={t('vehicle.make')} name="vehicle-make" value={form.make} onChange={set('make')} placeholder={t('vehicle.makePlaceholder')} required />
+          <Field label={t('vehicle.model')} name="vehicle-model" value={form.model} onChange={set('model')} placeholder={t('vehicle.modelPlaceholder')} required />
+          <Field label={t('vehicle.year')} name="vehicle-year" type="number" value={form.year} onChange={set('year')} required min="1886" />
+          <Field label={t('vehicle.trim', { optional: t('common.optional') })} name="vehicle-trim" value={form.trim} onChange={set('trim')} placeholder={t('vehicle.trimPlaceholder')} />
+          <Field label={t('vehicle.currentMileage')} name="vehicle-mileage" type="number" value={form.mileage} onChange={set('mileage')} required min="0" />
+          <SelectField label={t('vehicle.currency')} name="vehicle-currency" value={form.currency} onChange={set('currency')} hint={t('vehicle.currencyHint')} options={[{ value: 'PLN', label: t('vehicle.currencyOptions.pln') }, { value: 'EUR', label: t('vehicle.currencyOptions.eur') }, { value: 'USD', label: t('vehicle.currencyOptions.usd') }, { value: 'GBP', label: t('vehicle.currencyOptions.gbp') }]} />
+          <Field label={t('vehicle.licensePlate')} name="vehicle-plate" value={form.plate} onChange={set('plate')} placeholder={t('vehicle.licensePlatePlaceholder')} />
+          <Field label={t('vehicle.vin')} name="vehicle-vin" value={form.vin} onChange={set('vin')} placeholder={t('vehicle.vinPlaceholder')} />
+          <Field label={t('vehicle.purchaseDate')} name="vehicle-purchase-date" type="date" value={form.purchase} onChange={set('purchase')} />
+        </fieldset>
+        {editing && <div className="mt-7 flex justify-end gap-2">
+          {adding ? <Button kind="ghost" onClick={cancelAdding}>{t('vehicle.cancelAddVehicle')}</Button> : v && <Button kind="ghost" onClick={() => setEditing(false)}>{t('common.cancel')}</Button>}
+          <Button type="submit" disabled={create.isPending || update.isPending} testId="button-save-vehicle">{create.isPending || update.isPending ? t('common.saving') : v && !adding ? t('common.saveChanges') : t('vehicle.saveVehicle')}</Button>
+        </div>}
+      </form>
+      <div className="space-y-4">
+        <div className="rounded-2xl bg-[hsl(var(--primary))] p-6 text-[hsl(var(--primary-foreground))]"><Gauge className="mb-8 text-[hsl(var(--accent))]" size={22} /><p className="mono text-[10px] uppercase tracking-[.16em] text-[hsl(var(--primary-foreground))]/55">{t('vehicle.currentMileageCard')}</p><p className="mt-2 font-[var(--app-font-serif)] text-4xl font-semibold">{v?.currentMileage !== undefined ? formatNumber(v.currentMileage) : '—'} <span className="text-base font-normal text-[hsl(var(--primary-foreground))]/60">{t('common.km')}</span></p></div>
+        <div className="rounded-2xl border border-[hsl(var(--card-border))] bg-[hsl(var(--card))] p-6"><p className="mono text-[10px] uppercase tracking-[.16em] text-[hsl(var(--muted-foreground))]">{t('vehicle.littleNote')}</p><p className="mt-3 text-sm leading-relaxed text-[hsl(var(--muted-foreground))]">{t('vehicle.privateRecord')}</p></div>
+      </div>
+    </div>}
+  </>;
 }
 
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
@@ -306,7 +423,7 @@ function Router() {
 }
 
 function App() {
-  return <QueryClientProvider client={queryClient}><I18nProvider><TooltipProvider><WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}><Router /></WouterRouter><Toaster /></TooltipProvider></I18nProvider></QueryClientProvider>;
+  return <QueryClientProvider client={queryClient}><VehicleSelectionProvider><I18nProvider><TooltipProvider><WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}><Router /></WouterRouter><Toaster /></TooltipProvider></I18nProvider></VehicleSelectionProvider></QueryClientProvider>;
 }
 
 export default App;

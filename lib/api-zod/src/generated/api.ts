@@ -43,6 +43,54 @@ export const GetVehicleResponse = zod.object({
 
 
 /**
+ * @summary Create or update the current vehicle
+ */
+
+
+export const upsertVehicleBodyYearMin = 1886;
+export const upsertVehicleBodyYearMax = 2100;
+
+export const upsertVehicleBodyCurrentMileageMin = 0;
+
+
+export const upsertVehicleBodyDistanceUnitDefault = `km`;
+
+export const UpsertVehicleBody = zod.object({
+  "make": zod.string().min(1),
+  "model": zod.string().min(1),
+  "year": zod.number().int().min(upsertVehicleBodyYearMin).max(upsertVehicleBodyYearMax),
+  "trim": zod.string().nullish(),
+  "licensePlate": zod.string().nullish(),
+  "vin": zod.string().nullish(),
+  "purchaseDate": zod.coerce.date().nullish(),
+  "currentMileage": zod.number().int().min(upsertVehicleBodyCurrentMileageMin),
+  "currency": zod.string().min(1),
+  "distanceUnit": zod.enum(['km']).default(upsertVehicleBodyDistanceUnitDefault)
+})
+
+export const upsertVehicleResponseCurrentMileageMin = 0;
+
+
+
+
+export const UpsertVehicleResponse = zod.object({
+  "id": zod.number().int(),
+  "make": zod.string(),
+  "model": zod.string(),
+  "year": zod.number().int(),
+  "trim": zod.string().nullish(),
+  "licensePlate": zod.string().nullish(),
+  "vin": zod.string().nullish(),
+  "purchaseDate": zod.coerce.date().nullish(),
+  "currentMileage": zod.number().int().min(upsertVehicleResponseCurrentMileageMin),
+  "currency": zod.string().min(1),
+  "distanceUnit": zod.enum(['km']),
+  "createdAt": zod.coerce.date().optional(),
+  "updatedAt": zod.coerce.date().optional()
+})
+
+
+/**
  * @summary List all vehicles
  */
 export const listVehiclesResponseCurrentMileageMin = 0;
@@ -109,54 +157,6 @@ export const CreateVehicleResponse = zod.object({
   "vin": zod.string().nullish(),
   "purchaseDate": zod.coerce.date().nullish(),
   "currentMileage": zod.number().int().min(createVehicleResponseCurrentMileageMin),
-  "currency": zod.string().min(1),
-  "distanceUnit": zod.enum(['km']),
-  "createdAt": zod.coerce.date().optional(),
-  "updatedAt": zod.coerce.date().optional()
-})
-
-
-/**
- * @summary Create or update the current vehicle
- */
-
-
-export const upsertVehicleBodyYearMin = 1886;
-export const upsertVehicleBodyYearMax = 2100;
-
-export const upsertVehicleBodyCurrentMileageMin = 0;
-
-
-export const upsertVehicleBodyDistanceUnitDefault = `km`;
-
-export const UpsertVehicleBody = zod.object({
-  "make": zod.string().min(1),
-  "model": zod.string().min(1),
-  "year": zod.number().int().min(upsertVehicleBodyYearMin).max(upsertVehicleBodyYearMax),
-  "trim": zod.string().nullish(),
-  "licensePlate": zod.string().nullish(),
-  "vin": zod.string().nullish(),
-  "purchaseDate": zod.coerce.date().nullish(),
-  "currentMileage": zod.number().int().min(upsertVehicleBodyCurrentMileageMin),
-  "currency": zod.string().min(1),
-  "distanceUnit": zod.enum(['km']).default(upsertVehicleBodyDistanceUnitDefault)
-})
-
-export const upsertVehicleResponseCurrentMileageMin = 0;
-
-
-
-
-export const UpsertVehicleResponse = zod.object({
-  "id": zod.number().int(),
-  "make": zod.string(),
-  "model": zod.string(),
-  "year": zod.number().int(),
-  "trim": zod.string().nullish(),
-  "licensePlate": zod.string().nullish(),
-  "vin": zod.string().nullish(),
-  "purchaseDate": zod.coerce.date().nullish(),
-  "currentMileage": zod.number().int().min(upsertVehicleResponseCurrentMileageMin),
   "currency": zod.string().min(1),
   "distanceUnit": zod.enum(['km']),
   "createdAt": zod.coerce.date().optional(),
