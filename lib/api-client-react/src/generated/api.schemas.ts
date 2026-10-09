@@ -159,6 +159,34 @@ export interface FuelEntry {
   updatedAt: string;
 }
 
+export interface FuelPeriodSummary {
+  period: string;
+  /** @minimum 0 */
+  totalCost: number;
+  /** @minimum 0 */
+  totalLiters: number;
+  /** @minimum 0 */
+  averagePricePerLiter: number;
+  /** @minimum 0 */
+  fillUpCount: number;
+}
+
+export interface FuelStatistics {
+  /** @minimum 0 */
+  totalCost: number;
+  /** @minimum 0 */
+  totalLiters: number;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  averagePricePerLiter: number | null;
+  /** @minimum 0 */
+  fillUpCount: number;
+  monthly: FuelPeriodSummary[];
+  yearly: FuelPeriodSummary[];
+}
+
 export interface FuelEntryInput {
   date: string;
   /** @minimum 0 */

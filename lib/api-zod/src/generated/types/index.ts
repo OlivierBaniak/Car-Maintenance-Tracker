@@ -13,6 +13,8 @@ export * from './error';
 export * from './fuelEntry';
 export * from './fuelEntryInput';
 export * from './fuelEntryUpdate';
+export * from './fuelPeriodSummary';
+export * from './fuelStatistics';
 export * from './getActivityParams';
 export * from './healthStatus';
 export * from './listFuelEntriesParams';

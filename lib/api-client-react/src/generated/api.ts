@@ -25,6 +25,7 @@ import type {
   FuelEntry,
   FuelEntryInput,
   FuelEntryUpdate,
+  FuelStatistics,
   GetActivityParams,
   HealthStatus,
   ListFuelEntriesParams,
@@ -1459,6 +1460,83 @@ export const useDeleteFuelEntry = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getDeleteFuelEntryMutationOptions(options));
     }
+
+export const getGetFuelStatisticsUrl = () => {
+
+
+
+
+  return `/api/fuel-statistics`
+}
+
+/**
+ * @summary Get monthly and yearly fuel statistics
+ */
+export const getFuelStatistics = async ( options?: Parameters<typeof customFetch>[1]): Promise<FuelStatistics> => {
+
+  return customFetch<FuelStatistics>(getGetFuelStatisticsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFuelStatisticsQueryKey = () => {
+    return [
+    `/api/fuel-statistics`
+    ] as const;
+    }
+
+
+export const getGetFuelStatisticsQueryOptions = <TData = Awaited<ReturnType<typeof getFuelStatistics>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getFuelStatistics>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFuelStatisticsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFuelStatistics>>> = ({ signal }) => getFuelStatistics({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFuelStatistics>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetFuelStatisticsQueryResult = NonNullable<Awaited<ReturnType<typeof getFuelStatistics>>>
+export type GetFuelStatisticsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get monthly and yearly fuel statistics
+ */
+
+export function useGetFuelStatistics<TData = Awaited<ReturnType<typeof getFuelStatistics>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getFuelStatistics>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetFuelStatisticsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListRemindersUrl = () => {
 

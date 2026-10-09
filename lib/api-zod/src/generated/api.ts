@@ -709,6 +709,57 @@ export const DeleteFuelEntryResponse = zod.void()
 
 
 /**
+ * @summary Get monthly and yearly fuel statistics
+ */
+export const getFuelStatisticsResponseTotalCostMin = 0;
+
+export const getFuelStatisticsResponseTotalLitersMin = 0;
+
+export const getFuelStatisticsResponseAveragePricePerLiterMin = 0;
+
+export const getFuelStatisticsResponseFillUpCountMin = 0;
+
+export const getFuelStatisticsResponseMonthlyItemTotalCostMin = 0;
+
+export const getFuelStatisticsResponseMonthlyItemTotalLitersMin = 0;
+
+export const getFuelStatisticsResponseMonthlyItemAveragePricePerLiterMin = 0;
+
+export const getFuelStatisticsResponseMonthlyItemFillUpCountMin = 0;
+
+export const getFuelStatisticsResponseYearlyItemTotalCostMin = 0;
+
+export const getFuelStatisticsResponseYearlyItemTotalLitersMin = 0;
+
+export const getFuelStatisticsResponseYearlyItemAveragePricePerLiterMin = 0;
+
+export const getFuelStatisticsResponseYearlyItemFillUpCountMin = 0;
+
+
+
+export const GetFuelStatisticsResponse = zod.object({
+  "totalCost": zod.number().min(getFuelStatisticsResponseTotalCostMin),
+  "totalLiters": zod.number().min(getFuelStatisticsResponseTotalLitersMin),
+  "averagePricePerLiter": zod.number().min(getFuelStatisticsResponseAveragePricePerLiterMin).nullable(),
+  "fillUpCount": zod.number().int().min(getFuelStatisticsResponseFillUpCountMin),
+  "monthly": zod.array(zod.object({
+  "period": zod.string(),
+  "totalCost": zod.number().min(getFuelStatisticsResponseMonthlyItemTotalCostMin),
+  "totalLiters": zod.number().min(getFuelStatisticsResponseMonthlyItemTotalLitersMin),
+  "averagePricePerLiter": zod.number().min(getFuelStatisticsResponseMonthlyItemAveragePricePerLiterMin),
+  "fillUpCount": zod.number().int().min(getFuelStatisticsResponseMonthlyItemFillUpCountMin)
+})),
+  "yearly": zod.array(zod.object({
+  "period": zod.string(),
+  "totalCost": zod.number().min(getFuelStatisticsResponseYearlyItemTotalCostMin),
+  "totalLiters": zod.number().min(getFuelStatisticsResponseYearlyItemTotalLitersMin),
+  "averagePricePerLiter": zod.number().min(getFuelStatisticsResponseYearlyItemAveragePricePerLiterMin),
+  "fillUpCount": zod.number().int().min(getFuelStatisticsResponseYearlyItemFillUpCountMin)
+}))
+})
+
+
+/**
  * @summary List maintenance reminders
  */
 

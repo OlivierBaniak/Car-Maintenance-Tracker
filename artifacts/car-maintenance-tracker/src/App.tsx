@@ -2,21 +2,30 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { Link, Route, Router as WouterRouter, Switch, useLocation } from 'wouter';
 import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip as ChartTooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import {
   Activity, Bell, CalendarDays, CarFront, ChevronRight, CircleDollarSign, Droplets,
   Gauge, LayoutDashboard, Menu, Pencil, Plus, Search, Settings2, Trash2, TrendingUp,
   Wrench, X, Fuel,
 } from 'lucide-react';
 import {
-  getGetActivityQueryKey, getGetDashboardQueryKey, getGetVehicleQueryKey,
+  getGetActivityQueryKey, getGetDashboardQueryKey, getGetFuelStatisticsQueryKey, getGetVehicleQueryKey,
   getListFuelEntriesQueryKey, getListMaintenanceRecordsQueryKey, getListRemindersQueryKey,
   getListVehiclesQueryKey,
   useCreateFuelEntry, useCreateMaintenanceRecord, useCreateReminder, useDeleteFuelEntry,
   useCreateVehicle,
   useDeleteMaintenanceRecord, useDeleteReminder, useGetActivity, useGetDashboard, useGetVehicle,
-  useListFuelEntries, useListMaintenanceRecords, useListReminders, useListVehicles, useUpdateFuelEntry,
+  useGetFuelStatistics, useListFuelEntries, useListMaintenanceRecords, useListReminders, useListVehicles, useUpdateFuelEntry,
   useUpdateMaintenanceRecord, useUpdateReminder, useUpsertVehicle,
 } from '@workspace/api-client-react';
-import type { FuelEntry, MaintenancePart, MaintenanceRecord, Reminder, Vehicle } from '@workspace/api-client-react';
+import type { FuelEntry, FuelStatistics, MaintenancePart, MaintenanceRecord, Reminder, Vehicle } from '@workspace/api-client-react';
 import NotFound from '@/pages/not-found';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
@@ -413,21 +422,122 @@ function MaintenanceModal({ record, onClose }: { record: MaintenanceRecord | nul
 }
 
 function FuelPage() {
-  const { t, formatNumber, formatCurrency } = useI18n();
+  const { t, formatNumber, formatDecimal, formatCurrency } = useI18n();
   const [modal, setModal] = useState<FuelEntry | null | 'new'>(null);
+  const [period, setPeriod] = useState<'month' | 'year'>('month');
   const q = useListFuelEntries({ limit: 100 });
+  const statisticsQuery = useGetFuelStatistics();
   const v = useGetVehicle().data;
   const entries = q.data ?? [];
-  const total = entries.reduce((sum, entry) => sum + entry.totalCost, 0);
+  const statistics = statisticsQuery.data;
+  const total = statistics?.totalCost ?? entries.reduce((sum, entry) => sum + entry.totalCost, 0);
+  const fillUpCount = statistics?.fillUpCount ?? entries.length;
   const economyCount = entries.filter(entry => entry.calculatedEconomy).length;
-  return <><PageHeading eyebrow={t('fuel.eyebrow')} title={t('fuel.title')} description={t('fuel.description')} action={<Button onClick={() => setModal('new')} testId="button-add-fuel"><Plus size={17} /> {t('fuel.logFillup')}</Button>} /><div className="mb-7 grid gap-4 md:grid-cols-3"><Metric title={t('fuel.totalFuelSpend')} value={formatCurrency(total, v?.currency ?? 'EUR')} detail={t('fuel.fillupsRecorded', { count: entries.length })} icon={CircleDollarSign} tone="yellow" testId="text-fuel-page-total" /><Metric title={t('fuel.averageEconomy')} value={`${economyCount ? (entries.reduce((sum, entry) => sum + (entry.calculatedEconomy ?? 0), 0) / economyCount).toFixed(1) : '—'} ${t('overview.lPer100Km')}`} detail={t('common.per100Km')} icon={Gauge} tone="teal" testId="text-fuel-page-economy" /><Metric title={t('fuel.latestOdometer')} value={formatNumber(entries[0]?.mileage ?? v?.currentMileage ?? 0)} detail={t('common.kilometres')} icon={TrendingUp} tone="yellow" testId="text-fuel-page-mileage" /></div>{q.isLoading ? <div className="space-y-3"><Skeleton className="h-24" /><Skeleton className="h-24" /></div> : entries.length ? <div className="overflow-hidden rounded-2xl border border-[hsl(var(--card-border))] bg-[hsl(var(--card))]">{entries.map(entry => <FuelRow key={entry.id} entry={entry} onEdit={() => setModal(entry)} />)}</div> : <EmptyState icon={Droplets} title={t('fuel.noFillups')} text={t('fuel.noFillupsText')} action={<Button onClick={() => setModal('new')}><Plus size={16} /> {t('fuel.addFirst')}</Button>} />}{modal && <FuelModal entry={modal === 'new' ? null : modal} onClose={() => setModal(null)} />}</>;
+  const currency = v?.currency ?? entries[0]?.currency ?? 'PLN';
+  return <>
+    <PageHeading eyebrow={t('fuel.eyebrow')} title={t('fuel.title')} description={t('fuel.description')} action={<Button onClick={() => setModal('new')} testId="button-add-fuel"><Plus size={17} /> {t('fuel.logFillup')}</Button>} />
+    <div className="mb-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <Metric title={t('fuel.totalFuelSpend')} value={formatCurrency(total, currency)} detail={t('fuel.fillupsRecorded', { count: fillUpCount })} icon={CircleDollarSign} tone="yellow" testId="text-fuel-page-total" />
+      <Metric title={t('fuel.averageEconomy')} value={`${economyCount ? (entries.reduce((sum, entry) => sum + (entry.calculatedEconomy ?? 0), 0) / economyCount).toFixed(1) : '—'} ${t('overview.lPer100Km')}`} detail={t('common.per100Km')} icon={Gauge} tone="teal" testId="text-fuel-page-economy" />
+      <Metric title={t('fuel.latestOdometer')} value={formatNumber(entries[0]?.mileage ?? v?.currentMileage ?? 0)} detail={t('common.kilometres')} icon={TrendingUp} tone="yellow" testId="text-fuel-page-mileage" />
+      <Metric title={t('fuel.averageFuelPrice')} value={statistics?.averagePricePerLiter == null ? '—' : `${formatCurrency(statistics.averagePricePerLiter, currency)}${t('common.perLitre')}`} detail={t('fuel.averageFuelPriceDetail')} icon={CircleDollarSign} tone="teal" testId="text-fuel-average-price" />
+    </div>
+    <FuelStatisticsPanel
+      statistics={statistics}
+      currency={currency}
+      period={period}
+      onPeriodChange={setPeriod}
+      isLoading={statisticsQuery.isLoading}
+      isError={statisticsQuery.isError}
+    />
+    {q.isLoading ? <div className="space-y-3"><Skeleton className="h-24" /><Skeleton className="h-24" /></div> : entries.length ? <div className="overflow-hidden rounded-2xl border border-[hsl(var(--card-border))] bg-[hsl(var(--card))]">{entries.map(entry => <FuelRow key={entry.id} entry={entry} onEdit={() => setModal(entry)} />)}</div> : <EmptyState icon={Droplets} title={t('fuel.noFillups')} text={t('fuel.noFillupsText')} action={<Button onClick={() => setModal('new')}><Plus size={16} /> {t('fuel.addFirst')}</Button>} />}
+    {modal && <FuelModal entry={modal === 'new' ? null : modal} onClose={() => setModal(null)} />}
+  </>;
+}
+
+function FuelStatisticsPanel({
+  statistics,
+  currency,
+  period,
+  onPeriodChange,
+  isLoading,
+  isError,
+}: {
+  statistics?: FuelStatistics;
+  currency: string;
+  period: 'month' | 'year';
+  onPeriodChange: (period: 'month' | 'year') => void;
+  isLoading: boolean;
+  isError: boolean;
+}) {
+  const { t, formatDate, formatNumber, formatDecimal, formatCurrency } = useI18n();
+  const now = new Date();
+  const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const currentYearKey = String(now.getFullYear());
+  const thisMonth = statistics?.monthly.find(item => item.period === currentMonthKey);
+  const thisYear = statistics?.yearly.find(item => item.period === currentYearKey);
+  const chartData = period === 'month'
+    ? Array.from({ length: 12 }, (_, index) => {
+      const monthDate = new Date(now.getFullYear(), now.getMonth() - 11 + index, 1);
+      const monthKey = `${monthDate.getFullYear()}-${String(monthDate.getMonth() + 1).padStart(2, '0')}`;
+      const summary = statistics?.monthly.find(item => item.period === monthKey);
+      return {
+        label: formatDate(`${monthKey}-01T12:00:00`, { month: 'short', year: '2-digit' }),
+        totalCost: summary?.totalCost ?? 0,
+      };
+    })
+    : (statistics?.yearly ?? []).map(item => ({ label: item.period, totalCost: item.totalCost }));
+
+  return <section className="mb-7 rounded-2xl border border-[hsl(var(--card-border))] bg-[hsl(var(--card))] p-5 sm:p-6">
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div>
+        <p className="text-[10px] font-semibold uppercase tracking-[.18em] text-[hsl(var(--muted-foreground))]">{t('fuel.eyebrow')}</p>
+        <h2 className="mt-1 font-[var(--app-font-serif)] text-xl font-semibold tracking-[-.03em]">{t('fuel.statisticsTitle')}</h2>
+        <p className="mt-1 text-sm text-[hsl(var(--muted-foreground))]">{t('fuel.statisticsDescription')}</p>
+      </div>
+      <div className="flex gap-2" role="group" aria-label={t('fuel.statisticsTitle')}>
+        <Button kind={period === 'month' ? 'primary' : 'outline'} onClick={() => onPeriodChange('month')} testId="button-fuel-statistics-month">{t('fuel.monthly')}</Button>
+        <Button kind={period === 'year' ? 'primary' : 'outline'} onClick={() => onPeriodChange('year')} testId="button-fuel-statistics-year">{t('fuel.yearly')}</Button>
+      </div>
+    </div>
+    {isLoading ? <Skeleton className="mt-5 h-72" /> : isError || !statistics ? <p role="status" className="mt-5 rounded-xl bg-[hsl(var(--muted))] p-4 text-sm text-[hsl(var(--muted-foreground))]">{t('fuel.statisticsUnavailable')}</p> : statistics.fillUpCount === 0 ? <p className="mt-5 rounded-xl bg-[hsl(var(--muted))] p-4 text-sm text-[hsl(var(--muted-foreground))]">{t('fuel.statisticsEmpty')}</p> : <>
+      <div className="mt-5 grid gap-3 sm:grid-cols-2">
+        <div className="rounded-xl bg-[hsl(var(--muted))]/55 p-4">
+          <p className="text-xs text-[hsl(var(--muted-foreground))]">{t('fuel.thisMonth')}</p>
+          <p className="mt-1 font-[var(--app-font-serif)] text-2xl font-semibold" data-testid="text-fuel-this-month-spend">{formatCurrency(thisMonth?.totalCost ?? 0, currency)}</p>
+          <p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">{t('fuel.periodDetails', { liters: formatDecimal(thisMonth?.totalLiters ?? 0, 2), count: formatNumber(thisMonth?.fillUpCount ?? 0) })}</p>
+        </div>
+        <div className="rounded-xl bg-[hsl(var(--muted))]/55 p-4">
+          <p className="text-xs text-[hsl(var(--muted-foreground))]">{t('fuel.thisYear')}</p>
+          <p className="mt-1 font-[var(--app-font-serif)] text-2xl font-semibold" data-testid="text-fuel-this-year-spend">{formatCurrency(thisYear?.totalCost ?? 0, currency)}</p>
+          <p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">{t('fuel.periodDetails', { liters: formatDecimal(thisYear?.totalLiters ?? 0, 2), count: formatNumber(thisYear?.fillUpCount ?? 0) })}</p>
+        </div>
+      </div>
+      <p className="mt-5 text-xs font-medium text-[hsl(var(--muted-foreground))]">{period === 'month' ? t('fuel.last12Months') : t('fuel.yearlyTrend')}</p>
+      <div className="mt-2 h-64 w-full" role="img" aria-label={period === 'month' ? t('fuel.last12Months') : t('fuel.yearlyTrend')}>
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={chartData} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+            <CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeDasharray="3 3" />
+            <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }} interval="preserveStartEnd" />
+            <YAxis axisLine={false} tickLine={false} width={78} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 10 }} tickFormatter={value => formatCurrency(Number(value), currency)} />
+            <ChartTooltip
+              formatter={value => [formatCurrency(Number(value), currency), t('fuel.totalFuelSpend')]}
+              contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: '12px' }}
+              labelStyle={{ color: 'hsl(var(--foreground))' }}
+            />
+            <Bar dataKey="totalCost" name={t('fuel.totalFuelSpend')} fill="hsl(var(--chart-3))" radius={[6, 6, 0, 0]} maxBarSize={44} />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </>}
+  </section>;
 }
 
 function FuelRow({ entry, onEdit }: { entry: FuelEntry; onEdit: () => void }) {
   const { t, formatNumber, formatDecimal, formatDate, formatCurrency } = useI18n();
   const qc = useQueryClient();
   const del = useDeleteFuelEntry();
-  return <div className="group flex flex-col gap-4 border-b border-[hsl(var(--border))] p-5 last:border-0 sm:flex-row sm:items-center sm:px-6"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[hsl(var(--chart-3))]/15 text-[hsl(var(--chart-3))]"><Droplets size={18} /></div><div className="flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold">{entry.station || t('fuel.fillup')}</h3>{entry.isFullTank && <span className="rounded-full bg-[hsl(var(--chart-3))]/10 px-2 py-0.5 text-[10px] font-medium text-[hsl(var(--chart-3))]">{t('fuel.fullTank')}</span>}</div><p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">{formatDate(entry.date, { day: '2-digit', month: 'short' })} · {formatNumber(entry.mileage)} {t('common.km')} · {formatDecimal(entry.liters)} {t('common.litres')} {t('common.at')} {formatDecimal(entry.pricePerLiter, 2)}{t('common.perLitre')}</p></div><div className="flex items-center justify-between gap-4 sm:justify-end"><div className="text-right"><p className="mono text-sm font-semibold">{formatCurrency(entry.totalCost, entry.currency)}</p><p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">{entry.calculatedEconomy ? `${formatDecimal(entry.calculatedEconomy)} ${t('overview.lPer100Km')}` : t('fuel.economyPending')}</p></div><div className="flex opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100"><Button kind="ghost" className="p-2" onClick={onEdit} testId={`button-edit-fuel-${entry.id}`} aria-label={t('common.edit')}><Pencil size={15} /></Button><Button kind="danger" className="p-2" onClick={() => { if (window.confirm(t('fuel.deleteConfirm'))) del.mutate({ id: entry.id }, { onSuccess: () => { void qc.invalidateQueries({ queryKey: getListFuelEntriesQueryKey() }); void qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() }); } }); }} testId={`button-delete-fuel-${entry.id}`} aria-label={t('fuel.deleteConfirm')}><Trash2 size={15} /></Button></div></div></div>;
+  return <div className="group flex flex-col gap-4 border-b border-[hsl(var(--border))] p-5 last:border-0 sm:flex-row sm:items-center sm:px-6"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[hsl(var(--chart-3))]/15 text-[hsl(var(--chart-3))]"><Droplets size={18} /></div><div className="flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold">{entry.station || t('fuel.fillup')}</h3>{entry.isFullTank && <span className="rounded-full bg-[hsl(var(--chart-3))]/10 px-2 py-0.5 text-[10px] font-medium text-[hsl(var(--chart-3))]">{t('fuel.fullTank')}</span>}</div><p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">{formatDate(entry.date, { day: '2-digit', month: 'short' })} · {formatNumber(entry.mileage)} {t('common.km')} · {formatDecimal(entry.liters)} {t('common.litres')} {t('common.at')} {formatDecimal(entry.pricePerLiter, 2)}{t('common.perLitre')}</p></div><div className="flex items-center justify-between gap-4 sm:justify-end"><div className="text-right"><p className="mono text-sm font-semibold">{formatCurrency(entry.totalCost, entry.currency)}</p><p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">{entry.calculatedEconomy ? `${formatDecimal(entry.calculatedEconomy)} ${t('overview.lPer100Km')}` : t('fuel.economyPending')}</p></div><div className="flex opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100"><Button kind="ghost" className="p-2" onClick={onEdit} testId={`button-edit-fuel-${entry.id}`} aria-label={t('common.edit')}><Pencil size={15} /></Button><Button kind="danger" className="p-2" onClick={() => { if (window.confirm(t('fuel.deleteConfirm'))) del.mutate({ id: entry.id }, { onSuccess: () => { void qc.invalidateQueries({ queryKey: getListFuelEntriesQueryKey() }); void qc.invalidateQueries({ queryKey: getGetFuelStatisticsQueryKey() }); void qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() }); } }); }} testId={`button-delete-fuel-${entry.id}`} aria-label={t('fuel.deleteConfirm')}><Trash2 size={15} /></Button></div></div></div>;
 }
 
 function FuelModal({ entry, onClose }: { entry: FuelEntry | null; onClose: () => void }) {
@@ -438,7 +548,7 @@ function FuelModal({ entry, onClose }: { entry: FuelEntry | null; onClose: () =>
   const v = useGetVehicle().data;
   const [form, setForm] = useState({ date: entry?.date?.slice(0, 10) ?? today(), mileage: String(entry?.mileage ?? v?.currentMileage ?? ''), liters: String(entry?.liters ?? ''), price: String(entry?.pricePerLiter ?? ''), station: entry?.station ?? '', notes: entry?.notes ?? '', full: entry?.isFullTank ?? true });
   const set = (key: keyof typeof form) => (value: string) => setForm(previous => ({ ...previous, [key]: value }));
-  const submit = (event: React.FormEvent) => { event.preventDefault(); const data = { date: form.date, mileage: Number(form.mileage), liters: Number(form.liters), pricePerLiter: Number(form.price), station: form.station || null, notes: form.notes || null, isFullTank: form.full }; const done = () => { void qc.invalidateQueries({ queryKey: getListFuelEntriesQueryKey() }); void qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() }); void qc.invalidateQueries({ queryKey: getGetActivityQueryKey() }); onClose(); }; if (entry) update.mutate({ id: entry.id, data }, { onSuccess: done }); else create.mutate({ data }, { onSuccess: done }); };
+  const submit = (event: React.FormEvent) => { event.preventDefault(); const data = { date: form.date, mileage: Number(form.mileage), liters: Number(form.liters), pricePerLiter: Number(form.price), station: form.station || null, notes: form.notes || null, isFullTank: form.full }; const done = () => { void qc.invalidateQueries({ queryKey: getListFuelEntriesQueryKey() }); void qc.invalidateQueries({ queryKey: getGetFuelStatisticsQueryKey() }); void qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() }); void qc.invalidateQueries({ queryKey: getGetActivityQueryKey() }); onClose(); }; if (entry) update.mutate({ id: entry.id, data }, { onSuccess: done }); else create.mutate({ data }, { onSuccess: done }); };
   return <Modal title={entry ? t('fuel.editFillup') : t('fuel.logFillup')} onClose={onClose}><form onSubmit={submit} className="grid gap-4"><div className="grid gap-4 sm:grid-cols-2"><Field label={t('modal.date')} name="fuel-date" type="date" value={form.date} onChange={set('date')} required /><Field label={t('modal.mileage')} name="fuel-mileage" type="number" value={form.mileage} onChange={set('mileage')} required min="0" /></div><div className="grid gap-4 sm:grid-cols-2"><Field label={t('modal.litres')} name="fuel-liters" type="number" step="0.01" value={form.liters} onChange={set('liters')} required min="0.01" /><Field label={t('modal.pricePerLitre')} name="fuel-price" type="number" step="0.001" value={form.price} onChange={set('price')} required min="0.01" /></div><Field label={t('modal.station', { optional: t('common.optional') })} name="fuel-station" value={form.station} onChange={set('station')} placeholder={t('fuel.stationPlaceholder')} /><label className="flex items-center gap-3 rounded-xl bg-[hsl(var(--muted))] p-3 text-sm"><input data-testid="input-fuel-fulltank" type="checkbox" checked={form.full} onChange={event => setForm(previous => ({ ...previous, full: event.target.checked }))} className="h-4 w-4 accent-[hsl(var(--primary))]" /> {t('fuel.thisWasFullTank')}</label><label className="grid gap-1.5 text-sm font-medium">{t('maintenance.notes')}<textarea aria-label={t('maintenance.notes')} data-testid="input-fuel-notes" value={form.notes} onChange={event => setForm(previous => ({ ...previous, notes: event.target.value }))} rows={3} placeholder={t('fuel.notesPlaceholder')} className="resize-none rounded-xl border border-[hsl(var(--input))] bg-[hsl(var(--card))] p-3 text-sm outline-none focus:border-[hsl(var(--primary))]" /></label><div className="mt-2 flex justify-end gap-2"><Button kind="ghost" onClick={onClose}>{t('common.cancel')}</Button><Button type="submit" disabled={create.isPending || update.isPending} testId="button-save-fuel">{create.isPending || update.isPending ? t('common.saving') : entry ? t('common.saveChanges') : t('fuel.saveFillup')}</Button></div></form></Modal>;
 }
 

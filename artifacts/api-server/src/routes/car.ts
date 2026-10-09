@@ -22,6 +22,7 @@ import {
   GetActivityQueryParams,
   GetActivityResponse,
   GetDashboardResponse,
+  GetFuelStatisticsResponse,
   GetFuelEntryParams,
   GetFuelEntryResponse,
   GetMaintenanceRecordParams,
@@ -142,6 +143,24 @@ async function fuelWithEconomy(vehicleId: number) {
     if (row.isFullTank) previousFullTank = row;
     return fuelResponse(row, economy);
   });
+}
+
+type FuelPeriodTotals = {
+  totalCost: number;
+  totalLiters: number;
+  fillUpCount: number;
+};
+
+function toFuelPeriodSummaries(periods: Map<string, FuelPeriodTotals>) {
+  return [...periods.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([period, totals]) => ({
+      period,
+      totalCost: Number(totals.totalCost.toFixed(2)),
+      totalLiters: Number(totals.totalLiters.toFixed(2)),
+      averagePricePerLiter: Number((totals.totalCost / totals.totalLiters).toFixed(3)),
+      fillUpCount: totals.fillUpCount,
+    }));
 }
 
 router.get("/vehicle", async (req, res): Promise<void> => {
@@ -423,6 +442,36 @@ router.get("/fuel-entries", async (req, res): Promise<void> => {
   }
   const rows = await fuelWithEconomy(vehicleId);
   res.json(ListFuelEntriesResponse.parse(rows.slice(0, parsed.data.limit)));
+});
+
+router.get("/fuel-statistics", async (req, res): Promise<void> => {
+  const entries = await fuelWithEconomy(getActiveVehicleId(req));
+  const monthly = new Map<string, FuelPeriodTotals>();
+  const yearly = new Map<string, FuelPeriodTotals>();
+  let totalCost = 0;
+  let totalLiters = 0;
+
+  for (const entry of entries) {
+    const keys = [entry.date.slice(0, 7), entry.date.slice(0, 4)];
+    totalCost += entry.totalCost;
+    totalLiters += entry.liters;
+    for (const [periods, key] of [[monthly, keys[0]], [yearly, keys[1]]] as const) {
+      const totals = periods.get(key) ?? { totalCost: 0, totalLiters: 0, fillUpCount: 0 };
+      totals.totalCost += entry.totalCost;
+      totals.totalLiters += entry.liters;
+      totals.fillUpCount += 1;
+      periods.set(key, totals);
+    }
+  }
+
+  res.json(GetFuelStatisticsResponse.parse({
+    totalCost: Number(totalCost.toFixed(2)),
+    totalLiters: Number(totalLiters.toFixed(2)),
+    averagePricePerLiter: totalLiters > 0 ? Number((totalCost / totalLiters).toFixed(3)) : null,
+    fillUpCount: entries.length,
+    monthly: toFuelPeriodSummaries(monthly),
+    yearly: toFuelPeriodSummaries(yearly),
+  }));
 });
 
 router.post("/fuel-entries", async (req, res): Promise<void> => {

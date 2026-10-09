@@ -305,6 +305,18 @@ paths:
       responses:
         "204":
           description: Deleted
+  /fuel-statistics:
+    get:
+      operationId: getFuelStatistics
+      tags: [fuel]
+      summary: Get monthly and yearly fuel statistics
+      responses:
+        "200":
+          description: Fuel spending summaries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FuelStatistics"
   /reminders:
     get:
       operationId: listReminders
@@ -494,6 +506,29 @@ components:
         calculatedEconomy: { type: ["number", "null"] }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+    FuelPeriodSummary:
+      type: object
+      required: [period, totalCost, totalLiters, averagePricePerLiter, fillUpCount]
+      properties:
+        period: { type: string }
+        totalCost: { type: number, minimum: 0 }
+        totalLiters: { type: number, minimum: 0 }
+        averagePricePerLiter: { type: number, minimum: 0 }
+        fillUpCount: { type: integer, minimum: 0 }
+    FuelStatistics:
+      type: object
+      required: [totalCost, totalLiters, averagePricePerLiter, fillUpCount, monthly, yearly]
+      properties:
+        totalCost: { type: number, minimum: 0 }
+        totalLiters: { type: number, minimum: 0 }
+        averagePricePerLiter: { type: ["number", "null"], minimum: 0 }
+        fillUpCount: { type: integer, minimum: 0 }
+        monthly:
+          type: array
+          items: { $ref: "#/components/schemas/FuelPeriodSummary" }
+        yearly:
+          type: array
+          items: { $ref: "#/components/schemas/FuelPeriodSummary" }
     FuelEntryInput:
       type: object
       required: [date, mileage, liters, pricePerLiter, isFullTank]
