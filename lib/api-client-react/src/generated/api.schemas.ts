@@ -110,6 +110,28 @@ export interface MaintenanceRecord {
   updatedAt: string;
 }
 
+export interface MaintenancePeriodSummary {
+  period: string;
+  /** @minimum 0 */
+  totalCost: number;
+  /** @minimum 0 */
+  recordCount: number;
+}
+
+export interface MaintenanceStatistics {
+  /** @minimum 0 */
+  totalCost: number;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  averageCostPerService: number | null;
+  /** @minimum 0 */
+  recordCount: number;
+  monthly: MaintenancePeriodSummary[];
+  yearly: MaintenancePeriodSummary[];
+}
+
 export interface MaintenanceRecordInput {
   date: string;
   /** @minimum 0 */

@@ -33,6 +33,7 @@ import type {
   MaintenanceRecord,
   MaintenanceRecordInput,
   MaintenanceRecordUpdate,
+  MaintenanceStatistics,
   NotFoundResponse,
   Reminder,
   ReminderInput,
@@ -625,6 +626,83 @@ export function useGetActivity<TData = Awaited<ReturnType<typeof getActivity>>, 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetActivityQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetMaintenanceStatisticsUrl = () => {
+
+
+
+
+  return `/api/maintenance-statistics`
+}
+
+/**
+ * @summary Get monthly and yearly maintenance statistics
+ */
+export const getMaintenanceStatistics = async ( options?: Parameters<typeof customFetch>[1]): Promise<MaintenanceStatistics> => {
+
+  return customFetch<MaintenanceStatistics>(getGetMaintenanceStatisticsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMaintenanceStatisticsQueryKey = () => {
+    return [
+    `/api/maintenance-statistics`
+    ] as const;
+    }
+
+
+export const getGetMaintenanceStatisticsQueryOptions = <TData = Awaited<ReturnType<typeof getMaintenanceStatistics>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMaintenanceStatistics>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMaintenanceStatisticsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMaintenanceStatistics>>> = ({ signal }) => getMaintenanceStatistics({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMaintenanceStatistics>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMaintenanceStatisticsQueryResult = NonNullable<Awaited<ReturnType<typeof getMaintenanceStatistics>>>
+export type GetMaintenanceStatisticsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get monthly and yearly maintenance statistics
+ */
+
+export function useGetMaintenanceStatistics<TData = Awaited<ReturnType<typeof getMaintenanceStatistics>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMaintenanceStatistics>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMaintenanceStatisticsQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

@@ -25,6 +25,7 @@ import {
   GetFuelStatisticsResponse,
   GetFuelEntryParams,
   GetFuelEntryResponse,
+  GetMaintenanceStatisticsResponse,
   GetMaintenanceRecordParams,
   GetMaintenanceRecordResponse,
   GetVehicleResponse,
@@ -163,6 +164,21 @@ function toFuelPeriodSummaries(periods: Map<string, FuelPeriodTotals>) {
     }));
 }
 
+type MaintenancePeriodTotals = {
+  totalCost: number;
+  recordCount: number;
+};
+
+function toMaintenancePeriodSummaries(periods: Map<string, MaintenancePeriodTotals>) {
+  return [...periods.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([period, totals]) => ({
+      period,
+      totalCost: Number(totals.totalCost.toFixed(2)),
+      recordCount: totals.recordCount,
+    }));
+}
+
 router.get("/vehicle", async (req, res): Promise<void> => {
   const vehicle = await getVehicle(getActiveVehicleId(req));
   if (!vehicle) {
@@ -276,7 +292,7 @@ router.get("/activity", async (req, res): Promise<void> => {
       title: row.title,
       date: row.date,
       amount: Number(row.totalCost),
-      currency: row.currency || currency,
+      currency,
       mileage: row.mileage,
     })),
     ...fuel.map((row) => ({
@@ -285,13 +301,48 @@ router.get("/activity", async (req, res): Promise<void> => {
       title: row.station ? `Fuel at ${row.station}` : "Fuel fill-up",
       date: row.date,
       amount: Number(row.totalCost),
-      currency: row.currency || currency,
+      currency,
       mileage: row.mileage,
     })),
   ]
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, parsed.data.limit);
   res.json(GetActivityResponse.parse(activity));
+});
+
+router.get("/maintenance-statistics", async (req, res): Promise<void> => {
+  const vehicleId = getActiveVehicleId(req);
+  const rows = await db
+    .select({
+      date: maintenanceRecordsTable.date,
+      totalCost: maintenanceRecordsTable.totalCost,
+    })
+    .from(maintenanceRecordsTable)
+    .where(eq(maintenanceRecordsTable.vehicleId, vehicleId));
+  const monthly = new Map<string, MaintenancePeriodTotals>();
+  const yearly = new Map<string, MaintenancePeriodTotals>();
+  let totalCost = 0;
+
+  for (const row of rows) {
+    const amount = Number(row.totalCost);
+    const monthKey = row.date.slice(0, 7);
+    const yearKey = row.date.slice(0, 4);
+    totalCost += amount;
+    for (const [periods, key] of [[monthly, monthKey], [yearly, yearKey]] as const) {
+      const totals = periods.get(key) ?? { totalCost: 0, recordCount: 0 };
+      totals.totalCost += amount;
+      totals.recordCount += 1;
+      periods.set(key, totals);
+    }
+  }
+
+  res.json(GetMaintenanceStatisticsResponse.parse({
+    totalCost: Number(totalCost.toFixed(2)),
+    averageCostPerService: rows.length > 0 ? Number((totalCost / rows.length).toFixed(2)) : null,
+    recordCount: rows.length,
+    monthly: toMaintenancePeriodSummaries(monthly),
+    yearly: toMaintenancePeriodSummaries(yearly),
+  }));
 });
 
 router.get("/maintenance-records", async (req, res): Promise<void> => {

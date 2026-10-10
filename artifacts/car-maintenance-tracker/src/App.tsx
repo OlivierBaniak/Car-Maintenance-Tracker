@@ -16,16 +16,16 @@ import {
   Wrench, X, Fuel,
 } from 'lucide-react';
 import {
-  getGetActivityQueryKey, getGetDashboardQueryKey, getGetFuelStatisticsQueryKey, getGetVehicleQueryKey,
+  getGetActivityQueryKey, getGetDashboardQueryKey, getGetFuelStatisticsQueryKey, getGetMaintenanceStatisticsQueryKey, getGetVehicleQueryKey,
   getListFuelEntriesQueryKey, getListMaintenanceRecordsQueryKey, getListRemindersQueryKey,
   getListVehiclesQueryKey,
   useCreateFuelEntry, useCreateMaintenanceRecord, useCreateReminder, useDeleteFuelEntry,
   useCreateVehicle,
   useDeleteMaintenanceRecord, useDeleteReminder, useGetActivity, useGetDashboard, useGetVehicle,
-  useGetFuelStatistics, useListFuelEntries, useListMaintenanceRecords, useListReminders, useListVehicles, useUpdateFuelEntry,
+  useGetFuelStatistics, useGetMaintenanceStatistics, useListFuelEntries, useListMaintenanceRecords, useListReminders, useListVehicles, useUpdateFuelEntry,
   useUpdateMaintenanceRecord, useUpdateReminder, useUpsertVehicle,
 } from '@workspace/api-client-react';
-import type { FuelEntry, FuelStatistics, MaintenancePart, MaintenanceRecord, Reminder, Vehicle } from '@workspace/api-client-react';
+import type { FuelEntry, FuelStatistics, MaintenancePart, MaintenanceRecord, MaintenanceStatistics, Reminder, Vehicle } from '@workspace/api-client-react';
 import NotFound from '@/pages/not-found';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
@@ -275,20 +275,142 @@ function ReminderLine({ reminder }: { reminder: Reminder }) {
 }
 
 function MaintenancePage() {
-  const { t } = useI18n();
+  const { t, formatNumber, formatCurrency } = useI18n();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
   const [modal, setModal] = useState<MaintenanceRecord | null | 'new'>(null);
+  const [period, setPeriod] = useState<'month' | 'year'>('month');
   const q = useListMaintenanceRecords({ search: search || undefined, category: category === 'all' ? undefined : category, limit: 100 });
+  const statisticsQuery = useGetMaintenanceStatistics();
+  const statistics = statisticsQuery.data;
+  const currency = useGetVehicle().data?.currency ?? 'PLN';
   const categories = Array.from(new Set((q.data ?? []).map(record => record.category)));
-  return <><PageHeading eyebrow={t('maintenance.eyebrow')} title={t('maintenance.title')} description={t('maintenance.description')} action={<Button onClick={() => setModal('new')} testId="button-add-maintenance"><Plus size={17} /> {t('maintenance.addService')}</Button>} /><div className="mb-6 flex flex-col gap-3 sm:flex-row"><div className="relative flex-1"><Search size={17} className="absolute left-3.5 top-3.5 text-[hsl(var(--muted-foreground))]" /><input aria-label={t('maintenance.searchPlaceholder')} data-testid="input-search-maintenance" value={search} onChange={event => setSearch(event.target.value)} placeholder={t('maintenance.searchPlaceholder')} className="h-11 w-full rounded-xl border border-[hsl(var(--input))] bg-[hsl(var(--card))] pl-10 pr-4 text-sm outline-none focus:border-[hsl(var(--primary))]" /></div><select aria-label={t('maintenance.allCategories')} data-testid="select-maintenance-category" value={category} onChange={event => setCategory(event.target.value)} className="h-11 rounded-xl border border-[hsl(var(--input))] bg-[hsl(var(--card))] px-3 text-sm outline-none"><option value="all">{t('maintenance.allCategories')}</option>{categories.map(value => <option key={value} value={value}>{translateMaintenanceEntryText(value, t)}</option>)}</select></div>{q.isLoading ? <div className="space-y-3"><Skeleton className="h-24" /><Skeleton className="h-24" /><Skeleton className="h-24" /></div> : q.isError ? <EmptyState icon={Wrench} title={t('maintenance.historyUnavailable')} text={t('maintenance.historyUnavailableText')} action={<Button onClick={() => void q.refetch()}>{t('common.tryAgain')}</Button>} /> : q.data?.length ? <div className="overflow-hidden rounded-2xl border border-[hsl(var(--card-border))] bg-[hsl(var(--card))]">{q.data.map(record => <MaintenanceRow key={record.id} record={record} onEdit={() => setModal(record)} />)}</div> : <EmptyState icon={Wrench} title={t('maintenance.noRecords')} text={t('maintenance.noRecordsText')} action={<Button onClick={() => setModal('new')}><Plus size={16} /> {t('maintenance.addFirst')}</Button>} />}{modal && <MaintenanceModal record={modal === 'new' ? null : modal} onClose={() => setModal(null)} />}</>;
+  return <>
+    <PageHeading eyebrow={t('maintenance.eyebrow')} title={t('maintenance.title')} description={t('maintenance.description')} action={<Button onClick={() => setModal('new')} testId="button-add-maintenance"><Plus size={17} /> {t('maintenance.addService')}</Button>} />
+    <div className="mb-7 grid gap-4 md:grid-cols-3">
+      <Metric title={t('maintenance.totalMaintenanceSpend')} value={statistics ? formatCurrency(statistics.totalCost, currency) : '—'} detail={statistics ? t('maintenance.servicesRecorded', { count: statistics.recordCount }) : '—'} icon={CircleDollarSign} tone="yellow" testId="text-maintenance-page-total" />
+      <Metric title={t('maintenance.averageServiceCost')} value={statistics?.averageCostPerService == null ? '—' : formatCurrency(statistics.averageCostPerService, currency)} detail={t('maintenance.averageCostDetail')} icon={Wrench} tone="teal" testId="text-maintenance-average-cost" />
+      <Metric title={t('maintenance.serviceRecordsTitle')} value={statistics ? formatNumber(statistics.recordCount) : '—'} detail={t('maintenance.serviceRecordsDetail')} icon={Wrench} tone="yellow" testId="text-maintenance-record-count" />
+    </div>
+    <MaintenanceStatisticsPanel
+      statistics={statistics}
+      currency={currency}
+      period={period}
+      onPeriodChange={setPeriod}
+      isLoading={statisticsQuery.isLoading}
+      isError={statisticsQuery.isError}
+    />
+    <div className="mb-6 flex flex-col gap-3 sm:flex-row">
+      <div className="relative flex-1"><Search size={17} className="absolute left-3.5 top-3.5 text-[hsl(var(--muted-foreground))]" /><input aria-label={t('maintenance.searchPlaceholder')} data-testid="input-search-maintenance" value={search} onChange={event => setSearch(event.target.value)} placeholder={t('maintenance.searchPlaceholder')} className="h-11 w-full rounded-xl border border-[hsl(var(--input))] bg-[hsl(var(--card))] pl-10 pr-4 text-sm outline-none focus:border-[hsl(var(--primary))]" /></div>
+      <select aria-label={t('maintenance.allCategories')} data-testid="select-maintenance-category" value={category} onChange={event => setCategory(event.target.value)} className="h-11 rounded-xl border border-[hsl(var(--input))] bg-[hsl(var(--card))] px-3 text-sm outline-none"><option value="all">{t('maintenance.allCategories')}</option>{categories.map(value => <option key={value} value={value}>{translateMaintenanceEntryText(value, t)}</option>)}</select>
+    </div>
+    {q.isLoading ? <div className="space-y-3"><Skeleton className="h-24" /><Skeleton className="h-24" /><Skeleton className="h-24" /></div> : q.isError ? <EmptyState icon={Wrench} title={t('maintenance.historyUnavailable')} text={t('maintenance.historyUnavailableText')} action={<Button onClick={() => void q.refetch()}>{t('common.tryAgain')}</Button>} /> : q.data?.length ? <div className="overflow-hidden rounded-2xl border border-[hsl(var(--card-border))] bg-[hsl(var(--card))]">{q.data.map(record => <MaintenanceRow key={record.id} record={record} currency={currency} onEdit={() => setModal(record)} />)}</div> : <EmptyState icon={Wrench} title={t('maintenance.noRecords')} text={t('maintenance.noRecordsText')} action={<Button onClick={() => setModal('new')}><Plus size={16} /> {t('maintenance.addFirst')}</Button>} />}
+    {modal && <MaintenanceModal record={modal === 'new' ? null : modal} onClose={() => setModal(null)} />}
+  </>;
 }
 
-function MaintenanceRow({ record, onEdit }: { record: MaintenanceRecord; onEdit: () => void }) {
+function MaintenanceStatisticsPanel({
+  statistics,
+  currency,
+  period,
+  onPeriodChange,
+  isLoading,
+  isError,
+}: {
+  statistics?: MaintenanceStatistics;
+  currency: string;
+  period: 'month' | 'year';
+  onPeriodChange: (period: 'month' | 'year') => void;
+  isLoading: boolean;
+  isError: boolean;
+}) {
+  const { t, formatDate, formatNumber, formatCurrency } = useI18n();
+  const now = new Date();
+  const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const currentYearKey = String(now.getFullYear());
+  const thisMonth = statistics?.monthly.find(item => item.period === currentMonthKey);
+  const thisYear = statistics?.yearly.find(item => item.period === currentYearKey);
+  const chartData = period === 'month'
+    ? Array.from({ length: 12 }, (_, index) => {
+      const monthDate = new Date(now.getFullYear(), now.getMonth() - 11 + index, 1);
+      const monthKey = `${monthDate.getFullYear()}-${String(monthDate.getMonth() + 1).padStart(2, '0')}`;
+      const summary = statistics?.monthly.find(item => item.period === monthKey);
+      return {
+        label: formatDate(`${monthKey}-01T12:00:00`, { month: 'short', year: '2-digit' }),
+        totalCost: summary?.totalCost ?? 0,
+      };
+    })
+    : (statistics?.yearly ?? []).map(item => ({ label: item.period, totalCost: item.totalCost }));
+
+  return <section className="mb-7 rounded-2xl border border-[hsl(var(--card-border))] bg-[hsl(var(--card))] p-5 sm:p-6">
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div>
+        <p className="text-[10px] font-semibold uppercase tracking-[.18em] text-[hsl(var(--muted-foreground))]">{t('maintenance.eyebrow')}</p>
+        <h2 className="mt-1 font-[var(--app-font-serif)] text-xl font-semibold tracking-[-.03em]">{t('maintenance.statisticsTitle')}</h2>
+        <p className="mt-1 text-sm text-[hsl(var(--muted-foreground))]">{t('maintenance.statisticsDescription')}</p>
+      </div>
+      <div className="flex gap-2" role="group" aria-label={t('maintenance.statisticsTitle')}>
+        <Button kind={period === 'month' ? 'primary' : 'outline'} onClick={() => onPeriodChange('month')} testId="button-maintenance-statistics-month">{t('fuel.monthly')}</Button>
+        <Button kind={period === 'year' ? 'primary' : 'outline'} onClick={() => onPeriodChange('year')} testId="button-maintenance-statistics-year">{t('fuel.yearly')}</Button>
+      </div>
+    </div>
+    {isLoading ? <Skeleton className="mt-5 h-72" /> : isError || !statistics ? <p role="status" className="mt-5 rounded-xl bg-[hsl(var(--muted))] p-4 text-sm text-[hsl(var(--muted-foreground))]">{t('maintenance.statisticsUnavailable')}</p> : statistics.recordCount === 0 ? <p className="mt-5 rounded-xl bg-[hsl(var(--muted))] p-4 text-sm text-[hsl(var(--muted-foreground))]">{t('maintenance.statisticsEmpty')}</p> : <>
+      <div className="mt-5 grid gap-3 sm:grid-cols-2">
+        <div className="rounded-xl bg-[hsl(var(--muted))]/55 p-4">
+          <p className="text-xs text-[hsl(var(--muted-foreground))]">{t('maintenance.thisMonth')}</p>
+          <p className="mt-1 font-[var(--app-font-serif)] text-2xl font-semibold" data-testid="text-maintenance-this-month-spend">{formatCurrency(thisMonth?.totalCost ?? 0, currency)}</p>
+          <p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">{t('maintenance.periodDetails', { count: formatNumber(thisMonth?.recordCount ?? 0) })}</p>
+        </div>
+        <div className="rounded-xl bg-[hsl(var(--muted))]/55 p-4">
+          <p className="text-xs text-[hsl(var(--muted-foreground))]">{t('maintenance.thisYear')}</p>
+          <p className="mt-1 font-[var(--app-font-serif)] text-2xl font-semibold" data-testid="text-maintenance-this-year-spend">{formatCurrency(thisYear?.totalCost ?? 0, currency)}</p>
+          <p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">{t('maintenance.periodDetails', { count: formatNumber(thisYear?.recordCount ?? 0) })}</p>
+        </div>
+      </div>
+      <p className="mt-5 text-xs font-medium text-[hsl(var(--muted-foreground))]">{period === 'month' ? t('maintenance.last12Months') : t('maintenance.yearlyTrend')}</p>
+      <div className="mt-2 h-64 w-full" role="img" aria-label={period === 'month' ? t('maintenance.last12Months') : t('maintenance.yearlyTrend')}>
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={chartData} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+            <CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeDasharray="3 3" />
+            <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }} interval="preserveStartEnd" />
+            <YAxis axisLine={false} tickLine={false} width={78} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 10 }} tickFormatter={value => formatCurrency(Number(value), currency)} />
+            <ChartTooltip
+              formatter={value => [formatCurrency(Number(value), currency), t('maintenance.totalMaintenanceSpend')]}
+              contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: '12px' }}
+              labelStyle={{ color: 'hsl(var(--foreground))' }}
+            />
+            <Bar dataKey="totalCost" name={t('maintenance.totalMaintenanceSpend')} fill="hsl(var(--chart-3))" radius={[6, 6, 0, 0]} maxBarSize={44} />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </>}
+  </section>;
+}
+
+function MaintenanceRow({ record, currency, onEdit }: { record: MaintenanceRecord; currency: string; onEdit: () => void }) {
   const { t, formatNumber, formatDate, formatCurrency } = useI18n();
   const qc = useQueryClient();
   const del = useDeleteMaintenanceRecord();
-  return <div className="group flex flex-col gap-4 border-b border-[hsl(var(--border))] p-5 last:border-0 sm:flex-row sm:items-center sm:px-6"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[hsl(var(--accent))]/25 text-[hsl(var(--primary))]"><Wrench size={18} /></div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold">{translateMaintenanceEntryText(record.title, t)}</h3><span className="rounded-full bg-[hsl(var(--muted))] px-2 py-0.5 text-[10px] font-medium text-[hsl(var(--muted-foreground))]">{translateMaintenanceEntryText(record.category, t)}</span>{record.isDiy && <span className="rounded-full bg-[hsl(var(--chart-3))]/10 px-2 py-0.5 text-[10px] font-medium text-[hsl(var(--chart-3))]">{t('maintenance.diy')}</span>}</div>{record.description && <p className="mt-1 line-clamp-2 text-sm text-[hsl(var(--muted-foreground))]">{translateMaintenanceEntryText(record.description, t)}</p>}{record.partsDetails.length > 0 && <ul className="mt-2 space-y-1 text-xs text-[hsl(var(--muted-foreground))]">{record.partsDetails.map((part, index) => <li key={`${part.name}-${index}`} className="flex max-w-md justify-between gap-4"><span>{part.isUnitemized ? t('maintenance.previouslyRecordedParts') : part.name}</span><span className="shrink-0">{formatCurrency(part.price, record.currency)}</span></li>)}</ul>}<p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">{formatDate(record.date, { day: '2-digit', month: 'short' })} · {formatNumber(record.mileage)} {t('common.km')}{record.provider ? ` · ${record.provider}` : ''}</p></div><div className="flex items-center justify-between gap-4 sm:justify-end"><span className="mono text-sm font-semibold">{formatCurrency(record.totalCost, record.currency)}</span><div className="flex opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100"><Button kind="ghost" className="p-2" onClick={onEdit} testId={`button-edit-maintenance-${record.id}`} aria-label={t('common.edit')}><Pencil size={15} /></Button><Button kind="danger" className="p-2" onClick={() => { if (window.confirm(t('maintenance.deleteConfirm'))) del.mutate({ id: record.id }, { onSuccess: () => { void qc.invalidateQueries({ queryKey: getListMaintenanceRecordsQueryKey() }); void qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() }); } }); }} testId={`button-delete-maintenance-${record.id}`} aria-label={t('maintenance.deleteConfirm')}><Trash2 size={15} /></Button></div></div></div>;
+  return <div className="group flex flex-col gap-4 border-b border-[hsl(var(--border))] p-5 last:border-0 sm:flex-row sm:items-center sm:px-6">
+    <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[hsl(var(--accent))]/25 text-[hsl(var(--primary))]"><Wrench size={18} /></div>
+    <div className="min-w-0 flex-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="font-semibold">{translateMaintenanceEntryText(record.title, t)}</h3>
+        <span className="rounded-full bg-[hsl(var(--muted))] px-2 py-0.5 text-[10px] font-medium text-[hsl(var(--muted-foreground))]">{translateMaintenanceEntryText(record.category, t)}</span>
+        {record.isDiy && <span className="rounded-full bg-[hsl(var(--chart-3))]/10 px-2 py-0.5 text-[10px] font-medium text-[hsl(var(--chart-3))]">{t('maintenance.diy')}</span>}
+      </div>
+      {record.description && <p className="mt-1 line-clamp-2 text-sm text-[hsl(var(--muted-foreground))]">{translateMaintenanceEntryText(record.description, t)}</p>}
+      {record.partsDetails.length > 0 && <ul className="mt-2 space-y-1 text-xs text-[hsl(var(--muted-foreground))]">{record.partsDetails.map((part, index) => <li key={`${part.name}-${index}`} className="flex max-w-md justify-between gap-4"><span>{part.isUnitemized ? t('maintenance.previouslyRecordedParts') : part.name}</span><span className="shrink-0">{formatCurrency(part.price, currency)}</span></li>)}</ul>}
+      <p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">{formatDate(record.date, { day: '2-digit', month: 'short' })} · {formatNumber(record.mileage)} {t('common.km')}{record.provider ? ` · ${record.provider}` : ''}</p>
+    </div>
+    <div className="flex items-center justify-between gap-4 sm:justify-end">
+      <span className="mono text-sm font-semibold">{formatCurrency(record.totalCost, currency)}</span>
+      <div className="flex opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100">
+        <Button kind="ghost" className="p-2" onClick={onEdit} testId={`button-edit-maintenance-${record.id}`} aria-label={t('common.edit')}><Pencil size={15} /></Button>
+        <Button kind="danger" className="p-2" onClick={() => { if (window.confirm(t('maintenance.deleteConfirm'))) del.mutate({ id: record.id }, { onSuccess: () => { void qc.invalidateQueries({ queryKey: getListMaintenanceRecordsQueryKey() }); void qc.invalidateQueries({ queryKey: getGetMaintenanceStatisticsQueryKey() }); void qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() }); } }); }} testId={`button-delete-maintenance-${record.id}`} aria-label={t('maintenance.deleteConfirm')}><Trash2 size={15} /></Button>
+      </div>
+    </div>
+  </div>;
 }
 
 function MaintenanceModal({ record, onClose }: { record: MaintenanceRecord | null; onClose: () => void }) {
@@ -363,6 +485,7 @@ function MaintenanceModal({ record, onClose }: { record: MaintenanceRecord | nul
     };
     const done = () => {
       void qc.invalidateQueries({ queryKey: getListMaintenanceRecordsQueryKey() });
+      void qc.invalidateQueries({ queryKey: getGetMaintenanceStatisticsQueryKey() });
       void qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() });
       onClose();
     };
@@ -407,7 +530,7 @@ function MaintenanceModal({ record, onClose }: { record: MaintenanceRecord | nul
         </div>)}
         <div className="flex items-center justify-between border-t border-[hsl(var(--border))] pt-3 text-sm">
           <span className="font-medium">{t('maintenance.partsTotal')}</span>
-          <span className="mono font-semibold">{formatCurrency(partsCost, record?.currency ?? v?.currency ?? 'PLN')}</span>
+          <span className="mono font-semibold">{formatCurrency(partsCost, v?.currency ?? record?.currency ?? 'PLN')}</span>
         </div>
       </section>
       <Field label={t('modal.provider', { optional: t('common.optional') })} name="maintenance-provider" value={form.provider} onChange={set('provider')} placeholder={t('maintenance.providerPlaceholder')} />
@@ -450,7 +573,7 @@ function FuelPage() {
       isLoading={statisticsQuery.isLoading}
       isError={statisticsQuery.isError}
     />
-    {q.isLoading ? <div className="space-y-3"><Skeleton className="h-24" /><Skeleton className="h-24" /></div> : entries.length ? <div className="overflow-hidden rounded-2xl border border-[hsl(var(--card-border))] bg-[hsl(var(--card))]">{entries.map(entry => <FuelRow key={entry.id} entry={entry} onEdit={() => setModal(entry)} />)}</div> : <EmptyState icon={Droplets} title={t('fuel.noFillups')} text={t('fuel.noFillupsText')} action={<Button onClick={() => setModal('new')}><Plus size={16} /> {t('fuel.addFirst')}</Button>} />}
+    {q.isLoading ? <div className="space-y-3"><Skeleton className="h-24" /><Skeleton className="h-24" /></div> : entries.length ? <div className="overflow-hidden rounded-2xl border border-[hsl(var(--card-border))] bg-[hsl(var(--card))]">{entries.map(entry => <FuelRow key={entry.id} entry={entry} currency={currency} onEdit={() => setModal(entry)} />)}</div> : <EmptyState icon={Droplets} title={t('fuel.noFillups')} text={t('fuel.noFillupsText')} action={<Button onClick={() => setModal('new')}><Plus size={16} /> {t('fuel.addFirst')}</Button>} />}
     {modal && <FuelModal entry={modal === 'new' ? null : modal} onClose={() => setModal(null)} />}
   </>;
 }
@@ -533,11 +656,31 @@ function FuelStatisticsPanel({
   </section>;
 }
 
-function FuelRow({ entry, onEdit }: { entry: FuelEntry; onEdit: () => void }) {
+function FuelRow({ entry: sourceEntry, currency, onEdit }: { entry: FuelEntry; currency: string; onEdit: () => void }) {
   const { t, formatNumber, formatDecimal, formatDate, formatCurrency } = useI18n();
   const qc = useQueryClient();
   const del = useDeleteFuelEntry();
-  return <div className="group flex flex-col gap-4 border-b border-[hsl(var(--border))] p-5 last:border-0 sm:flex-row sm:items-center sm:px-6"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[hsl(var(--chart-3))]/15 text-[hsl(var(--chart-3))]"><Droplets size={18} /></div><div className="flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold">{entry.station || t('fuel.fillup')}</h3>{entry.isFullTank && <span className="rounded-full bg-[hsl(var(--chart-3))]/10 px-2 py-0.5 text-[10px] font-medium text-[hsl(var(--chart-3))]">{t('fuel.fullTank')}</span>}</div><p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">{formatDate(entry.date, { day: '2-digit', month: 'short' })} · {formatNumber(entry.mileage)} {t('common.km')} · {formatDecimal(entry.liters)} {t('common.litres')} {t('common.at')} {formatDecimal(entry.pricePerLiter, 2)}{t('common.perLitre')}</p></div><div className="flex items-center justify-between gap-4 sm:justify-end"><div className="text-right"><p className="mono text-sm font-semibold">{formatCurrency(entry.totalCost, entry.currency)}</p><p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">{entry.calculatedEconomy ? `${formatDecimal(entry.calculatedEconomy)} ${t('overview.lPer100Km')}` : t('fuel.economyPending')}</p></div><div className="flex opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100"><Button kind="ghost" className="p-2" onClick={onEdit} testId={`button-edit-fuel-${entry.id}`} aria-label={t('common.edit')}><Pencil size={15} /></Button><Button kind="danger" className="p-2" onClick={() => { if (window.confirm(t('fuel.deleteConfirm'))) del.mutate({ id: entry.id }, { onSuccess: () => { void qc.invalidateQueries({ queryKey: getListFuelEntriesQueryKey() }); void qc.invalidateQueries({ queryKey: getGetFuelStatisticsQueryKey() }); void qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() }); } }); }} testId={`button-delete-fuel-${entry.id}`} aria-label={t('fuel.deleteConfirm')}><Trash2 size={15} /></Button></div></div></div>;
+  const entry = { ...sourceEntry, currency };
+  return <div className="group flex flex-col gap-4 border-b border-[hsl(var(--border))] p-5 last:border-0 sm:flex-row sm:items-center sm:px-6">
+    <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[hsl(var(--chart-3))]/15 text-[hsl(var(--chart-3))]"><Droplets size={18} /></div>
+    <div className="flex-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="font-semibold">{entry.station || t('fuel.fillup')}</h3>
+        {entry.isFullTank && <span className="rounded-full bg-[hsl(var(--chart-3))]/10 px-2 py-0.5 text-[10px] font-medium text-[hsl(var(--chart-3))]">{t('fuel.fullTank')}</span>}
+      </div>
+      <p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">{formatDate(entry.date, { day: '2-digit', month: 'short' })} · {formatNumber(entry.mileage)} {t('common.km')} · {formatDecimal(entry.liters)} {t('common.litres')} {t('common.at')} {formatCurrency(entry.pricePerLiter, currency)}{t('common.perLitre')}</p>
+    </div>
+    <div className="flex items-center justify-between gap-4 sm:justify-end">
+      <div className="text-right">
+        <p className="mono text-sm font-semibold">{formatCurrency(entry.totalCost, currency)}</p>
+        <p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">{entry.calculatedEconomy ? `${formatDecimal(entry.calculatedEconomy)} ${t('overview.lPer100Km')}` : t('fuel.economyPending')}</p>
+      </div>
+      <div className="flex opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100">
+        <Button kind="ghost" className="p-2" onClick={onEdit} testId={`button-edit-fuel-${entry.id}`} aria-label={t('common.edit')}><Pencil size={15} /></Button>
+        <Button kind="danger" className="p-2" onClick={() => { if (window.confirm(t('fuel.deleteConfirm'))) del.mutate({ id: entry.id }, { onSuccess: () => { void qc.invalidateQueries({ queryKey: getListFuelEntriesQueryKey() }); void qc.invalidateQueries({ queryKey: getGetFuelStatisticsQueryKey() }); void qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() }); } }); }} testId={`button-delete-fuel-${entry.id}`} aria-label={t('fuel.deleteConfirm')}><Trash2 size={15} /></Button>
+      </div>
+    </div>
+  </div>;
 }
 
 function FuelModal({ entry, onClose }: { entry: FuelEntry | null; onClose: () => void }) {

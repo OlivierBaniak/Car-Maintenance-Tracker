@@ -1,1 +1,2 @@
 - [Custom maintenance text translations](maintenance-text-translations.md) — keep built-in entry translations; leave arbitrary user-entered text unchanged without AI translation.
+- [Vehicle currency display](vehicle-currency-display.md) — use the selected car currency for history display; changing it relabels stored amounts without FX conversion.

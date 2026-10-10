@@ -237,6 +237,42 @@ export const GetActivityResponse = zod.array(GetActivityResponseItem)
 
 
 /**
+ * @summary Get monthly and yearly maintenance statistics
+ */
+export const getMaintenanceStatisticsResponseTotalCostMin = 0;
+
+export const getMaintenanceStatisticsResponseAverageCostPerServiceMin = 0;
+
+export const getMaintenanceStatisticsResponseRecordCountMin = 0;
+
+export const getMaintenanceStatisticsResponseMonthlyItemTotalCostMin = 0;
+
+export const getMaintenanceStatisticsResponseMonthlyItemRecordCountMin = 0;
+
+export const getMaintenanceStatisticsResponseYearlyItemTotalCostMin = 0;
+
+export const getMaintenanceStatisticsResponseYearlyItemRecordCountMin = 0;
+
+
+
+export const GetMaintenanceStatisticsResponse = zod.object({
+  "totalCost": zod.number().min(getMaintenanceStatisticsResponseTotalCostMin),
+  "averageCostPerService": zod.number().min(getMaintenanceStatisticsResponseAverageCostPerServiceMin).nullable(),
+  "recordCount": zod.number().int().min(getMaintenanceStatisticsResponseRecordCountMin),
+  "monthly": zod.array(zod.object({
+  "period": zod.string(),
+  "totalCost": zod.number().min(getMaintenanceStatisticsResponseMonthlyItemTotalCostMin),
+  "recordCount": zod.number().int().min(getMaintenanceStatisticsResponseMonthlyItemRecordCountMin)
+})),
+  "yearly": zod.array(zod.object({
+  "period": zod.string(),
+  "totalCost": zod.number().min(getMaintenanceStatisticsResponseYearlyItemTotalCostMin),
+  "recordCount": zod.number().int().min(getMaintenanceStatisticsResponseYearlyItemRecordCountMin)
+}))
+})
+
+
+/**
  * @summary List maintenance records
  */
 export const listMaintenanceRecordsQueryLimitDefault = 100;

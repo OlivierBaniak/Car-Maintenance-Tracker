@@ -127,6 +127,18 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/ActivityItem"
+  /maintenance-statistics:
+    get:
+      operationId: getMaintenanceStatistics
+      tags: [maintenance]
+      summary: Get monthly and yearly maintenance statistics
+      responses:
+        "200":
+          description: Maintenance spending summaries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MaintenanceStatistics"
   /maintenance-records:
     get:
       operationId: listMaintenanceRecords
@@ -461,6 +473,26 @@ components:
         receiptUrl: { type: ["string", "null"], format: uri }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+    MaintenancePeriodSummary:
+      type: object
+      required: [period, totalCost, recordCount]
+      properties:
+        period: { type: string }
+        totalCost: { type: number, minimum: 0 }
+        recordCount: { type: integer, minimum: 0 }
+    MaintenanceStatistics:
+      type: object
+      required: [totalCost, averageCostPerService, recordCount, monthly, yearly]
+      properties:
+        totalCost: { type: number, minimum: 0 }
+        averageCostPerService: { type: ["number", "null"], minimum: 0 }
+        recordCount: { type: integer, minimum: 0 }
+        monthly:
+          type: array
+          items: { $ref: "#/components/schemas/MaintenancePeriodSummary" }
+        yearly:
+          type: array
+          items: { $ref: "#/components/schemas/MaintenancePeriodSummary" }
     MaintenancePart:
       type: object
       required: [name, price]
