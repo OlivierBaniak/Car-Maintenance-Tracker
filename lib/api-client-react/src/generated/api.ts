@@ -30,11 +30,15 @@ import type {
   HealthStatus,
   ListFuelEntriesParams,
   ListMaintenanceRecordsParams,
+  ListOtherCostsParams,
   MaintenanceRecord,
   MaintenanceRecordInput,
   MaintenanceRecordUpdate,
   MaintenanceStatistics,
   NotFoundResponse,
+  OtherCost,
+  OtherCostInput,
+  OtherCostUpdate,
   Reminder,
   ReminderInput,
   ReminderUpdate,
@@ -1615,6 +1619,418 @@ export function useGetFuelStatistics<TData = Awaited<ReturnType<typeof getFuelSt
 
 
 
+
+export const getListOtherCostsUrl = (params?: ListOtherCostsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/other-costs?${stringifiedParams}` : `/api/other-costs`
+}
+
+/**
+ * @summary List other vehicle expenses
+ */
+export const listOtherCosts = async (params?: ListOtherCostsParams, options?: Parameters<typeof customFetch>[1]): Promise<OtherCost[]> => {
+
+  return customFetch<OtherCost[]>(getListOtherCostsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListOtherCostsQueryKey = (params?: ListOtherCostsParams,) => {
+    return [
+    `/api/other-costs`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListOtherCostsQueryOptions = <TData = Awaited<ReturnType<typeof listOtherCosts>>, TError = ErrorType<unknown>>(params?: ListOtherCostsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOtherCosts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListOtherCostsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOtherCosts>>> = ({ signal }) => listOtherCosts(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOtherCosts>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListOtherCostsQueryResult = NonNullable<Awaited<ReturnType<typeof listOtherCosts>>>
+export type ListOtherCostsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List other vehicle expenses
+ */
+
+export function useListOtherCosts<TData = Awaited<ReturnType<typeof listOtherCosts>>, TError = ErrorType<unknown>>(
+ params?: ListOtherCostsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOtherCosts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListOtherCostsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateOtherCostUrl = () => {
+
+
+
+
+  return `/api/other-costs`
+}
+
+/**
+ * @summary Record another vehicle expense
+ */
+export const createOtherCost = async (otherCostInput: OtherCostInput, options?: Parameters<typeof customFetch>[1]): Promise<OtherCost> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<OtherCost>(getCreateOtherCostUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(otherCostInput)
+  }
+);}
+
+
+
+
+
+export const getCreateOtherCostMutationKey = () => ['createOtherCost'] as const;
+
+export const getCreateOtherCostMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOtherCost>>, TError,CreateOtherCostMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createOtherCost>>, TError,CreateOtherCostMutationVariables, TContext> => {
+
+const mutationKey = getCreateOtherCostMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createOtherCost>>, CreateOtherCostMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createOtherCost(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateOtherCostMutationResult = NonNullable<Awaited<ReturnType<typeof createOtherCost>>>
+    export type CreateOtherCostMutationBody = BodyType<OtherCostInput>
+    export type CreateOtherCostMutationError = ErrorType<unknown>
+    export type CreateOtherCostMutationVariables = {data: BodyType<OtherCostInput>}
+
+    /**
+ * @summary Record another vehicle expense
+ */
+export const useCreateOtherCost = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOtherCost>>, TError,CreateOtherCostMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createOtherCost>>,
+        TError,
+        CreateOtherCostMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateOtherCostMutationOptions(options));
+    }
+
+export const getGetOtherCostUrl = (id: number,) => {
+
+
+
+
+  return `/api/other-costs/${id}`
+}
+
+/**
+ * @summary Get an expense
+ */
+export const getOtherCost = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<OtherCost> => {
+
+  return customFetch<OtherCost>(getGetOtherCostUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetOtherCostQueryKey = (id: number,) => {
+    return [
+    `/api/other-costs/${id}`
+    ] as const;
+    }
+
+
+export const getGetOtherCostQueryOptions = <TData = Awaited<ReturnType<typeof getOtherCost>>, TError = ErrorType<NotFoundResponse>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOtherCost>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetOtherCostQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOtherCost>>> = ({ signal }) => getOtherCost(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOtherCost>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetOtherCostQueryResult = NonNullable<Awaited<ReturnType<typeof getOtherCost>>>
+export type GetOtherCostQueryError = ErrorType<NotFoundResponse>
+
+
+/**
+ * @summary Get an expense
+ */
+
+export function useGetOtherCost<TData = Awaited<ReturnType<typeof getOtherCost>>, TError = ErrorType<NotFoundResponse>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOtherCost>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetOtherCostQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateOtherCostUrl = (id: number,) => {
+
+
+
+
+  return `/api/other-costs/${id}`
+}
+
+/**
+ * @summary Update an expense
+ */
+export const updateOtherCost = async (id: number,
+    otherCostUpdate: OtherCostUpdate, options?: Parameters<typeof customFetch>[1]): Promise<OtherCost> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<OtherCost>(getUpdateOtherCostUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(otherCostUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateOtherCostMutationKey = () => ['updateOtherCost'] as const;
+
+export const getUpdateOtherCostMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateOtherCost>>, TError,UpdateOtherCostMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateOtherCost>>, TError,UpdateOtherCostMutationVariables, TContext> => {
+
+const mutationKey = getUpdateOtherCostMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateOtherCost>>, UpdateOtherCostMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateOtherCost(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateOtherCostMutationResult = NonNullable<Awaited<ReturnType<typeof updateOtherCost>>>
+    export type UpdateOtherCostMutationBody = BodyType<OtherCostUpdate>
+    export type UpdateOtherCostMutationError = ErrorType<unknown>
+    export type UpdateOtherCostMutationVariables = {id: number;data: BodyType<OtherCostUpdate>}
+
+    /**
+ * @summary Update an expense
+ */
+export const useUpdateOtherCost = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateOtherCost>>, TError,UpdateOtherCostMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateOtherCost>>,
+        TError,
+        UpdateOtherCostMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateOtherCostMutationOptions(options));
+    }
+
+export const getDeleteOtherCostUrl = (id: number,) => {
+
+
+
+
+  return `/api/other-costs/${id}`
+}
+
+/**
+ * @summary Delete an expense
+ */
+export const deleteOtherCost = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getDeleteOtherCostUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteOtherCostMutationKey = () => ['deleteOtherCost'] as const;
+
+export const getDeleteOtherCostMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteOtherCost>>, TError,DeleteOtherCostMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteOtherCost>>, TError,DeleteOtherCostMutationVariables, TContext> => {
+
+const mutationKey = getDeleteOtherCostMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteOtherCost>>, DeleteOtherCostMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteOtherCost(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteOtherCostMutationResult = NonNullable<Awaited<ReturnType<typeof deleteOtherCost>>>
+
+    export type DeleteOtherCostMutationError = ErrorType<unknown>
+    export type DeleteOtherCostMutationVariables = {id: number}
+
+    /**
+ * @summary Delete an expense
+ */
+export const useDeleteOtherCost = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteOtherCost>>, TError,DeleteOtherCostMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteOtherCost>>,
+        TError,
+        DeleteOtherCostMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteOtherCostMutationOptions(options));
+    }
 
 export const getListRemindersUrl = () => {
 

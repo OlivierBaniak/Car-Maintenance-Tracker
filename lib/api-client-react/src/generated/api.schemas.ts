@@ -226,6 +226,38 @@ export interface FuelEntryInput {
 
 export type FuelEntryUpdate = FuelEntryInput;
 
+export interface OtherCost {
+  id: number;
+  date: string;
+  title: string;
+  category: string;
+  /** @minimum 0 */
+  amount: number;
+  currency: string;
+  /** @nullable */
+  vendor: string | null;
+  /** @nullable */
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OtherCostInput {
+  date: string;
+  /** @minLength 1 */
+  title: string;
+  /** @minLength 1 */
+  category: string;
+  /** @minimum 0 */
+  amount: number;
+  /** @nullable */
+  vendor?: string | null;
+  /** @nullable */
+  notes?: string | null;
+}
+
+export type OtherCostUpdate = OtherCostInput;
+
 export type ReminderStatus = typeof ReminderStatus[keyof typeof ReminderStatus];
 
 
@@ -293,6 +325,8 @@ export interface Dashboard {
   /** @minimum 0 */
   totalFuelCost: number;
   /** @minimum 0 */
+  totalOtherCosts: number;
+  /** @minimum 0 */
   totalCost: number;
   /** @nullable */
   averageEconomy: number | null;
@@ -302,6 +336,8 @@ export interface Dashboard {
   maintenanceCount: number;
   /** @minimum 0 */
   fuelEntryCount: number;
+  /** @minimum 0 */
+  otherCostCount: number;
   upcomingReminders: Reminder[];
 }
 
@@ -311,6 +347,7 @@ export type ActivityItemType = typeof ActivityItemType[keyof typeof ActivityItem
 export const ActivityItemType = {
   maintenance: 'maintenance',
   fuel: 'fuel',
+  'other-cost': 'other-cost',
 } as const;
 
 export interface ActivityItem {
@@ -349,6 +386,16 @@ limit?: number;
 };
 
 export type ListFuelEntriesParams = {
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+limit?: number;
+};
+
+export type ListOtherCostsParams = {
+search?: string;
+category?: string;
 /**
  * @minimum 1
  * @maximum 100

@@ -12,4 +12,5 @@ export type ActivityItemType = typeof ActivityItemType[keyof typeof ActivityItem
 export const ActivityItemType = {
   maintenance: 'maintenance',
   fuel: 'fuel',
+  'other-cost': 'other-cost',
 } as const;

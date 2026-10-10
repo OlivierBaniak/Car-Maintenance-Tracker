@@ -171,6 +171,8 @@ export const getDashboardResponseTotalMaintenanceCostMin = 0;
 
 export const getDashboardResponseTotalFuelCostMin = 0;
 
+export const getDashboardResponseTotalOtherCostsMin = 0;
+
 export const getDashboardResponseTotalCostMin = 0;
 
 export const getDashboardResponseCurrentMileageMin = 0;
@@ -178,6 +180,8 @@ export const getDashboardResponseCurrentMileageMin = 0;
 export const getDashboardResponseMaintenanceCountMin = 0;
 
 export const getDashboardResponseFuelEntryCountMin = 0;
+
+export const getDashboardResponseOtherCostCountMin = 0;
 
 
 
@@ -188,11 +192,13 @@ export const getDashboardResponseUpcomingRemindersItemNextDueMileageMin = 0;
 export const GetDashboardResponse = zod.object({
   "totalMaintenanceCost": zod.number().min(getDashboardResponseTotalMaintenanceCostMin),
   "totalFuelCost": zod.number().min(getDashboardResponseTotalFuelCostMin),
+  "totalOtherCosts": zod.number().min(getDashboardResponseTotalOtherCostsMin),
   "totalCost": zod.number().min(getDashboardResponseTotalCostMin),
   "averageEconomy": zod.number().nullable(),
   "currentMileage": zod.number().int().min(getDashboardResponseCurrentMileageMin),
   "maintenanceCount": zod.number().int().min(getDashboardResponseMaintenanceCountMin),
   "fuelEntryCount": zod.number().int().min(getDashboardResponseFuelEntryCountMin),
+  "otherCostCount": zod.number().int().min(getDashboardResponseOtherCostCountMin),
   "upcomingReminders": zod.array(zod.object({
   "id": zod.number().int(),
   "title": zod.string(),
@@ -226,7 +232,7 @@ export const getActivityResponseAmountMin = 0;
 
 export const GetActivityResponseItem = zod.object({
   "id": zod.string(),
-  "type": zod.enum(['maintenance', 'fuel']),
+  "type": zod.enum(['maintenance', 'fuel', 'other-cost']),
   "title": zod.string(),
   "date": zod.coerce.date(),
   "amount": zod.number().min(getActivityResponseAmountMin),
@@ -793,6 +799,159 @@ export const GetFuelStatisticsResponse = zod.object({
   "fillUpCount": zod.number().int().min(getFuelStatisticsResponseYearlyItemFillUpCountMin)
 }))
 })
+
+
+/**
+ * @summary List other vehicle expenses
+ */
+export const listOtherCostsQueryLimitDefault = 100;
+export const listOtherCostsQueryLimitMax = 100;
+
+
+
+export const ListOtherCostsQueryParams = zod.object({
+  "search": zod.coerce.string().optional(),
+  "category": zod.coerce.string().optional(),
+  "limit": zod.coerce.number().int().min(1).max(listOtherCostsQueryLimitMax).default(listOtherCostsQueryLimitDefault)
+})
+
+export const listOtherCostsResponseAmountMin = 0;
+
+
+
+export const ListOtherCostsResponseItem = zod.object({
+  "id": zod.number().int(),
+  "date": zod.coerce.date(),
+  "title": zod.string(),
+  "category": zod.string(),
+  "amount": zod.number().min(listOtherCostsResponseAmountMin),
+  "currency": zod.string(),
+  "vendor": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListOtherCostsResponse = zod.array(ListOtherCostsResponseItem)
+
+
+/**
+ * @summary Record another vehicle expense
+ */
+
+
+export const createOtherCostBodyAmountMin = 0;
+
+
+
+export const CreateOtherCostBody = zod.object({
+  "date": zod.coerce.date(),
+  "title": zod.string().min(1),
+  "category": zod.string().min(1),
+  "amount": zod.number().min(createOtherCostBodyAmountMin),
+  "vendor": zod.string().nullish(),
+  "notes": zod.string().nullish()
+})
+
+export const createOtherCostResponseAmountMin = 0;
+
+
+
+export const CreateOtherCostResponse = zod.object({
+  "id": zod.number().int(),
+  "date": zod.coerce.date(),
+  "title": zod.string(),
+  "category": zod.string(),
+  "amount": zod.number().min(createOtherCostResponseAmountMin),
+  "currency": zod.string(),
+  "vendor": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Get an expense
+ */
+
+
+
+export const GetOtherCostParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+export const getOtherCostResponseAmountMin = 0;
+
+
+
+export const GetOtherCostResponse = zod.object({
+  "id": zod.number().int(),
+  "date": zod.coerce.date(),
+  "title": zod.string(),
+  "category": zod.string(),
+  "amount": zod.number().min(getOtherCostResponseAmountMin),
+  "currency": zod.string(),
+  "vendor": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Update an expense
+ */
+
+
+
+export const UpdateOtherCostParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+
+
+export const updateOtherCostBodyOneAmountMin = 0;
+
+
+
+export const UpdateOtherCostBody = zod.object({
+  "date": zod.coerce.date(),
+  "title": zod.string().min(1),
+  "category": zod.string().min(1),
+  "amount": zod.number().min(updateOtherCostBodyOneAmountMin),
+  "vendor": zod.string().nullish(),
+  "notes": zod.string().nullish()
+})
+
+export const updateOtherCostResponseAmountMin = 0;
+
+
+
+export const UpdateOtherCostResponse = zod.object({
+  "id": zod.number().int(),
+  "date": zod.coerce.date(),
+  "title": zod.string(),
+  "category": zod.string(),
+  "amount": zod.number().min(updateOtherCostResponseAmountMin),
+  "currency": zod.string(),
+  "vendor": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Delete an expense
+ */
+
+
+
+export const DeleteOtherCostParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+export const DeleteOtherCostResponse = zod.void()
 
 
 /**

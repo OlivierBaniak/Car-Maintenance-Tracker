@@ -4,6 +4,7 @@ import { db } from "@workspace/db";
 import {
   fuelEntriesTable,
   maintenanceRecordsTable,
+  otherCostsTable,
   remindersTable,
   vehiclesTable,
 } from "@workspace/db";
@@ -12,12 +13,15 @@ import {
   CreateFuelEntryResponse,
   CreateMaintenanceRecordBody,
   CreateMaintenanceRecordResponse,
+  CreateOtherCostBody,
+  CreateOtherCostResponse,
   CreateReminderBody,
   CreateReminderResponse,
   CreateVehicleBody,
   CreateVehicleResponse,
   DeleteFuelEntryParams,
   DeleteMaintenanceRecordParams,
+  DeleteOtherCostParams,
   DeleteReminderParams,
   GetActivityQueryParams,
   GetActivityResponse,
@@ -28,11 +32,15 @@ import {
   GetMaintenanceStatisticsResponse,
   GetMaintenanceRecordParams,
   GetMaintenanceRecordResponse,
+  GetOtherCostParams,
+  GetOtherCostResponse,
   GetVehicleResponse,
   ListFuelEntriesQueryParams,
   ListFuelEntriesResponse,
   ListMaintenanceRecordsQueryParams,
   ListMaintenanceRecordsResponse,
+  ListOtherCostsQueryParams,
+  ListOtherCostsResponse,
   ListRemindersResponse,
   ListVehiclesResponse,
   UpdateFuelEntryBody,
@@ -41,6 +49,9 @@ import {
   UpdateMaintenanceRecordBody,
   UpdateMaintenanceRecordParams,
   UpdateMaintenanceRecordResponse,
+  UpdateOtherCostBody,
+  UpdateOtherCostParams,
+  UpdateOtherCostResponse,
   UpdateReminderBody,
   UpdateReminderParams,
   UpdateReminderResponse,
@@ -234,6 +245,10 @@ router.get("/dashboard", async (req, res): Promise<void> => {
     .from(maintenanceRecordsTable)
     .where(eq(maintenanceRecordsTable.vehicleId, vehicleId));
   const fuel = await fuelWithEconomy(vehicleId);
+  const otherCosts = await db
+    .select()
+    .from(otherCostsTable)
+    .where(eq(otherCostsTable.vehicleId, vehicleId));
   const reminders = await db
     .select()
     .from(remindersTable)
@@ -241,6 +256,7 @@ router.get("/dashboard", async (req, res): Promise<void> => {
     .orderBy(asc(remindersTable.nextDueDate));
   const totalMaintenanceCost = maintenance.reduce((sum, row) => sum + Number(row.totalCost), 0);
   const totalFuelCost = fuel.reduce((sum, row) => sum + Number(row.totalCost), 0);
+  const totalOtherCosts = otherCosts.reduce((sum, row) => sum + Number(row.amount), 0);
   const economyValues = fuel
     .map((row) => row.calculatedEconomy)
     .filter((value): value is number => value != null);
@@ -253,11 +269,13 @@ router.get("/dashboard", async (req, res): Promise<void> => {
     GetDashboardResponse.parse({
       totalMaintenanceCost: Number(totalMaintenanceCost.toFixed(2)),
       totalFuelCost: Number(totalFuelCost.toFixed(2)),
-      totalCost: Number((totalMaintenanceCost + totalFuelCost).toFixed(2)),
+      totalOtherCosts: Number(totalOtherCosts.toFixed(2)),
+      totalCost: Number((totalMaintenanceCost + totalFuelCost + totalOtherCosts).toFixed(2)),
       averageEconomy,
       currentMileage,
       maintenanceCount: maintenance.length,
       fuelEntryCount: fuel.length,
+      otherCostCount: otherCosts.length,
       upcomingReminders: reminders
         .map((row) => reminderResponse(row, currentMileage))
         .sort((a, b) => (a.status === "overdue" ? -1 : b.status === "overdue" ? 1 : 0)),
@@ -284,6 +302,12 @@ router.get("/activity", async (req, res): Promise<void> => {
     .where(eq(fuelEntriesTable.vehicleId, vehicleId))
     .orderBy(desc(fuelEntriesTable.date))
     .limit(parsed.data.limit);
+  const otherCosts = await db
+    .select()
+    .from(otherCostsTable)
+    .where(eq(otherCostsTable.vehicleId, vehicleId))
+    .orderBy(desc(otherCostsTable.date))
+    .limit(parsed.data.limit);
   const currency = await getCurrency(vehicleId);
   const activity = [
     ...maintenance.map((row) => ({
@@ -303,6 +327,15 @@ router.get("/activity", async (req, res): Promise<void> => {
       amount: Number(row.totalCost),
       currency,
       mileage: row.mileage,
+    })),
+    ...otherCosts.map((row) => ({
+      id: `other-cost-${row.id}`,
+      type: "other-cost" as const,
+      title: row.title,
+      date: row.date,
+      amount: Number(row.amount),
+      currency,
+      mileage: null,
     })),
   ]
     .sort((a, b) => b.date.localeCompare(a.date))
@@ -618,6 +651,124 @@ router.delete("/fuel-entries/:id", async (req, res): Promise<void> => {
     .returning({ id: fuelEntriesTable.id });
   if (!deleted.length) {
     res.status(404).json({ error: "Fuel entry not found" });
+    return;
+  }
+  res.sendStatus(204);
+});
+
+router.get("/other-costs", async (req, res): Promise<void> => {
+  const vehicleId = getActiveVehicleId(req);
+  const parsed = ListOtherCostsQueryParams.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const filters = [eq(otherCostsTable.vehicleId, vehicleId)];
+  if (parsed.data.category) filters.push(eq(otherCostsTable.category, parsed.data.category));
+  if (parsed.data.search) {
+    filters.push(
+      or(
+        ilike(otherCostsTable.title, `%${parsed.data.search}%`),
+        ilike(otherCostsTable.vendor, `%${parsed.data.search}%`),
+        ilike(otherCostsTable.notes, `%${parsed.data.search}%`),
+      ) as never,
+    );
+  }
+  const rows = await db
+    .select()
+    .from(otherCostsTable)
+    .where(and(...filters))
+    .orderBy(desc(otherCostsTable.date), desc(otherCostsTable.id))
+    .limit(parsed.data.limit);
+  res.json(ListOtherCostsResponse.parse(rows));
+});
+
+router.post("/other-costs", async (req, res): Promise<void> => {
+  const vehicleId = getActiveVehicleId(req);
+  const parsed = CreateOtherCostBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const [record] = await db
+    .insert(otherCostsTable)
+    .values({
+      vehicleId,
+      date: dateString(parsed.data.date)!,
+      title: parsed.data.title,
+      category: parsed.data.category,
+      amount: parsed.data.amount,
+      currency: await getCurrency(vehicleId),
+      vendor: parsed.data.vendor ?? null,
+      notes: parsed.data.notes ?? null,
+    })
+    .returning();
+  res.status(201).json(CreateOtherCostResponse.parse(record));
+});
+
+router.get("/other-costs/:id", async (req, res): Promise<void> => {
+  const vehicleId = getActiveVehicleId(req);
+  const params = GetOtherCostParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const [record] = await db
+    .select()
+    .from(otherCostsTable)
+    .where(and(eq(otherCostsTable.id, params.data.id), eq(otherCostsTable.vehicleId, vehicleId)));
+  if (!record) {
+    res.status(404).json({ error: "Other cost not found" });
+    return;
+  }
+  res.json(GetOtherCostResponse.parse(record));
+});
+
+router.patch("/other-costs/:id", async (req, res): Promise<void> => {
+  const vehicleId = getActiveVehicleId(req);
+  const params = UpdateOtherCostParams.safeParse(req.params);
+  const parsed = UpdateOtherCostBody.safeParse(req.body);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const [record] = await db
+    .update(otherCostsTable)
+    .set({
+      date: dateString(parsed.data.date)!,
+      title: parsed.data.title,
+      category: parsed.data.category,
+      amount: parsed.data.amount,
+      currency: await getCurrency(vehicleId),
+      vendor: parsed.data.vendor ?? null,
+      notes: parsed.data.notes ?? null,
+    })
+    .where(and(eq(otherCostsTable.id, params.data.id), eq(otherCostsTable.vehicleId, vehicleId)))
+    .returning();
+  if (!record) {
+    res.status(404).json({ error: "Other cost not found" });
+    return;
+  }
+  res.json(UpdateOtherCostResponse.parse(record));
+});
+
+router.delete("/other-costs/:id", async (req, res): Promise<void> => {
+  const vehicleId = getActiveVehicleId(req);
+  const params = DeleteOtherCostParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const deleted = await db
+    .delete(otherCostsTable)
+    .where(and(eq(otherCostsTable.id, params.data.id), eq(otherCostsTable.vehicleId, vehicleId)))
+    .returning({ id: otherCostsTable.id });
+  if (!deleted.length) {
+    res.status(404).json({ error: "Other cost not found" });
     return;
   }
   res.sendStatus(204);

@@ -21,3 +21,4 @@ export * from "./vehicle";
 export * from "./maintenance-record";
 export * from "./fuel-entry";
 export * from "./reminder";
+export * from "./other-cost";

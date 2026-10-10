@@ -13,6 +13,8 @@ export interface Dashboard {
   /** @minimum 0 */
   totalFuelCost: number;
   /** @minimum 0 */
+  totalOtherCosts: number;
+  /** @minimum 0 */
   totalCost: number;
   /** @nullable */
   averageEconomy: number | null;
@@ -22,5 +24,7 @@ export interface Dashboard {
   maintenanceCount: number;
   /** @minimum 0 */
   fuelEntryCount: number;
+  /** @minimum 0 */
+  otherCostCount: number;
   upcomingReminders: Reminder[];
 }

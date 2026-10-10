@@ -18,6 +18,8 @@ tags:
     description: Fuel fill-up records
   - name: reminders
     description: Maintenance reminders
+  - name: other-costs
+    description: Other vehicle expenses
 paths:
   /healthz:
     get:
@@ -329,6 +331,100 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FuelStatistics"
+  /other-costs:
+    get:
+      operationId: listOtherCosts
+      tags: [other-costs]
+      summary: List other vehicle expenses
+      parameters:
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: category
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 100
+      responses:
+        "200":
+          description: Other expenses
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OtherCost"
+    post:
+      operationId: createOtherCost
+      tags: [other-costs]
+      summary: Record another vehicle expense
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OtherCostInput"
+      responses:
+        "201":
+          description: Created expense
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OtherCost"
+  /other-costs/{id}:
+    get:
+      operationId: getOtherCost
+      tags: [other-costs]
+      summary: Get an expense
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+      responses:
+        "200":
+          description: Expense
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OtherCost"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      operationId: updateOtherCost
+      tags: [other-costs]
+      summary: Update an expense
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OtherCostUpdate"
+      responses:
+        "200":
+          description: Updated expense
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OtherCost"
+    delete:
+      operationId: deleteOtherCost
+      tags: [other-costs]
+      summary: Delete an expense
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+      responses:
+        "204":
+          description: Deleted
   /reminders:
     get:
       operationId: listReminders
@@ -575,6 +671,33 @@ components:
     FuelEntryUpdate:
       allOf:
         - $ref: "#/components/schemas/FuelEntryInput"
+    OtherCost:
+      type: object
+      required: [id, date, title, category, amount, currency, vendor, notes, createdAt, updatedAt]
+      properties:
+        id: { type: integer }
+        date: { type: string, format: date }
+        title: { type: string }
+        category: { type: string }
+        amount: { type: number, minimum: 0 }
+        currency: { type: string }
+        vendor: { type: ["string", "null"] }
+        notes: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    OtherCostInput:
+      type: object
+      required: [date, title, category, amount]
+      properties:
+        date: { type: string, format: date }
+        title: { type: string, minLength: 1 }
+        category: { type: string, minLength: 1 }
+        amount: { type: number, minimum: 0 }
+        vendor: { type: ["string", "null"] }
+        notes: { type: ["string", "null"] }
+    OtherCostUpdate:
+      allOf:
+        - $ref: "#/components/schemas/OtherCostInput"
     Reminder:
       type: object
       required: [id, title, category, intervalKm, intervalMonths, nextDueMileage, nextDueDate, status, createdAt, updatedAt]
@@ -604,15 +727,17 @@ components:
         - $ref: "#/components/schemas/ReminderInput"
     Dashboard:
       type: object
-      required: [totalMaintenanceCost, totalFuelCost, totalCost, averageEconomy, currentMileage, maintenanceCount, fuelEntryCount, upcomingReminders]
+      required: [totalMaintenanceCost, totalFuelCost, totalOtherCosts, totalCost, averageEconomy, currentMileage, maintenanceCount, fuelEntryCount, otherCostCount, upcomingReminders]
       properties:
         totalMaintenanceCost: { type: number, minimum: 0 }
         totalFuelCost: { type: number, minimum: 0 }
+        totalOtherCosts: { type: number, minimum: 0 }
         totalCost: { type: number, minimum: 0 }
         averageEconomy: { type: ["number", "null"] }
         currentMileage: { type: integer, minimum: 0 }
         maintenanceCount: { type: integer, minimum: 0 }
         fuelEntryCount: { type: integer, minimum: 0 }
+        otherCostCount: { type: integer, minimum: 0 }
         upcomingReminders:
           type: array
           items:
@@ -622,7 +747,7 @@ components:
       required: [id, type, title, date, amount, currency]
       properties:
         id: { type: string }
-        type: { type: string, enum: [maintenance, fuel] }
+        type: { type: string, enum: [maintenance, fuel, other-cost] }
         title: { type: string }
         date: { type: string, format: date }
         amount: { type: number, minimum: 0 }

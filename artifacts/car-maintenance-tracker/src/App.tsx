@@ -12,20 +12,20 @@ import {
 } from 'recharts';
 import {
   Activity, Bell, CalendarDays, CarFront, ChevronRight, CircleDollarSign, Droplets,
-  Gauge, LayoutDashboard, Menu, Pencil, Plus, Search, Settings2, Trash2, TrendingUp,
+  Gauge, LayoutDashboard, Menu, Pencil, Plus, Receipt, Search, Settings2, Trash2, TrendingUp,
   Wrench, X, Fuel,
 } from 'lucide-react';
 import {
   getGetActivityQueryKey, getGetDashboardQueryKey, getGetFuelStatisticsQueryKey, getGetMaintenanceStatisticsQueryKey, getGetVehicleQueryKey,
-  getListFuelEntriesQueryKey, getListMaintenanceRecordsQueryKey, getListRemindersQueryKey,
+  getListFuelEntriesQueryKey, getListMaintenanceRecordsQueryKey, getListOtherCostsQueryKey, getListRemindersQueryKey,
   getListVehiclesQueryKey,
-  useCreateFuelEntry, useCreateMaintenanceRecord, useCreateReminder, useDeleteFuelEntry,
+  useCreateFuelEntry, useCreateMaintenanceRecord, useCreateOtherCost, useCreateReminder, useDeleteFuelEntry,
   useCreateVehicle,
-  useDeleteMaintenanceRecord, useDeleteReminder, useGetActivity, useGetDashboard, useGetVehicle,
-  useGetFuelStatistics, useGetMaintenanceStatistics, useListFuelEntries, useListMaintenanceRecords, useListReminders, useListVehicles, useUpdateFuelEntry,
-  useUpdateMaintenanceRecord, useUpdateReminder, useUpsertVehicle,
+  useDeleteMaintenanceRecord, useDeleteOtherCost, useDeleteReminder, useGetActivity, useGetDashboard, useGetVehicle,
+  useGetFuelStatistics, useGetMaintenanceStatistics, useListFuelEntries, useListMaintenanceRecords, useListOtherCosts, useListReminders, useListVehicles, useUpdateFuelEntry,
+  useUpdateMaintenanceRecord, useUpdateOtherCost, useUpdateReminder, useUpsertVehicle,
 } from '@workspace/api-client-react';
-import type { FuelEntry, FuelStatistics, MaintenancePart, MaintenanceRecord, MaintenanceStatistics, Reminder, Vehicle } from '@workspace/api-client-react';
+import type { FuelEntry, FuelStatistics, MaintenancePart, MaintenanceRecord, MaintenanceStatistics, OtherCost, Reminder, Vehicle } from '@workspace/api-client-react';
 import NotFound from '@/pages/not-found';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
@@ -37,6 +37,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 const cx = (...values: Array<string | false | null | undefined>) => values.filter(Boolean).join(' ');
 const activeVehicleStorageKey = 'car-log-vehicle-id';
 const legacyPartsName = '__legacy_parts_total__';
+const otherCostCategoryKeys = ['insurance', 'parking', 'tolls', 'registration', 'cleaning', 'other'] as const;
 
 type PartDraft = {
   name: string;
@@ -173,6 +174,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     { href: '/', key: 'overview', label: t('navigation.overview'), icon: LayoutDashboard },
     { href: '/maintenance', key: 'maintenance', label: t('navigation.maintenance'), icon: Wrench },
     { href: '/fuel', key: 'fuel', label: t('navigation.fuel'), icon: Fuel },
+    { href: '/other-costs', key: 'otherCosts', label: t('navigation.otherCosts'), icon: Receipt },
     { href: '/reminders', key: 'reminders', label: t('navigation.reminders'), icon: Bell },
   ];
   return <div className="texture flex min-h-[100dvh] bg-[hsl(var(--background))] text-[hsl(var(--foreground))]">
@@ -248,15 +250,16 @@ function Overview() {
   const activity = useGetActivity({ limit: 6 });
   const d = dashboard.data;
   const v = vehicle.data;
-  if (dashboard.isLoading || vehicle.isLoading) return <div className="space-y-7"><Skeleton className="h-28 w-3/4" /><div className="grid gap-4 md:grid-cols-3"><Skeleton className="h-32" /><Skeleton className="h-32" /><Skeleton className="h-32" /></div><Skeleton className="h-80" /></div>;
+  if (dashboard.isLoading || vehicle.isLoading) return <div className="space-y-7"><Skeleton className="h-28 w-3/4" /><div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4"><Skeleton className="h-32" /><Skeleton className="h-32" /><Skeleton className="h-32" /><Skeleton className="h-32" /></div><Skeleton className="h-80" /></div>;
   if (dashboard.isError || vehicle.isError) return <EmptyState icon={CarFront} title={t('overview.errorTitle')} text={t('overview.errorText')} action={<Button onClick={() => { void dashboard.refetch(); void vehicle.refetch(); }}>{t('common.tryAgain')}</Button>} />;
   const currency = v?.currency ?? 'PLN';
   return <div className="space-y-9">
     <PageHeading eyebrow={t('overview.greeting')} title={v ? `${v.make} ${v.model}` : t('overview.title')} description={v ? t('overview.mileageOnClock', { year: v.year, trim: v.trim ? ` ${v.trim}` : '', mileage: formatNumber(v.currentMileage), unit: v.distanceUnit }) : t('overview.addVehiclePrompt')} action={<Link href="/vehicle" data-testid="link-edit-vehicle"><Button kind="outline"><Settings2 size={16} /> {t('overview.vehicleDetails')}</Button></Link>} />
-    <div className="grid gap-4 md:grid-cols-3">
-      <div className="card-shadow relative overflow-hidden rounded-2xl bg-[hsl(var(--primary))] p-6 text-[hsl(var(--primary-foreground))]"><div className="absolute -right-7 -top-10 h-40 w-40 rounded-full border-[18px] border-[hsl(var(--accent))]/20" /><p className="mono text-[10px] uppercase tracking-[.18em] text-[hsl(var(--primary-foreground))]/55">{t('overview.totalMotoringCost')}</p><p className="mt-3 font-[var(--app-font-serif)] text-4xl font-semibold tracking-[-.05em]" data-testid="text-total-cost">{formatCurrency(d?.totalCost ?? 0, currency)}</p><div className="mt-5 flex items-center gap-2 text-xs text-[hsl(var(--primary-foreground))]/60"><TrendingUp size={14} /> {t('overview.acrossEntries', { count: (d?.maintenanceCount ?? 0) + (d?.fuelEntryCount ?? 0) })}</div></div>
+    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="card-shadow relative overflow-hidden rounded-2xl bg-[hsl(var(--primary))] p-6 text-[hsl(var(--primary-foreground))]"><div className="absolute -right-7 -top-10 h-40 w-40 rounded-full border-[18px] border-[hsl(var(--accent))]/20" /><p className="mono text-[10px] uppercase tracking-[.18em] text-[hsl(var(--primary-foreground))]/55">{t('overview.totalMotoringCost')}</p><p className="mt-3 font-[var(--app-font-serif)] text-4xl font-semibold tracking-[-.05em]" data-testid="text-total-cost">{formatCurrency(d?.totalCost ?? 0, currency)}</p><div className="mt-5 flex items-center gap-2 text-xs text-[hsl(var(--primary-foreground))]/60"><TrendingUp size={14} /> {t('overview.acrossEntries', { count: (d?.maintenanceCount ?? 0) + (d?.fuelEntryCount ?? 0) + (d?.otherCostCount ?? 0) })}</div></div>
       <Metric title={t('overview.maintenance')} value={formatCurrency(d?.totalMaintenanceCost ?? 0, currency)} detail={t('overview.records', { count: d?.maintenanceCount ?? 0 })} icon={Wrench} tone="yellow" testId="text-maintenance-total" />
       <Metric title={t('overview.fuelSpend')} value={formatCurrency(d?.totalFuelCost ?? 0, currency)} detail={t('overview.fillUps', { count: d?.fuelEntryCount ?? 0 })} icon={Droplets} tone="teal" testId="text-fuel-total" />
+      <Metric title={t('navigation.otherCosts')} value={formatCurrency(d?.totalOtherCosts ?? 0, currency)} detail={t('overview.records', { count: d?.otherCostCount ?? 0 })} icon={Receipt} tone="yellow" testId="text-other-cost-total" />
     </div>
     <div className="grid gap-6 xl:grid-cols-[1.3fr_.7fr]">
       <section className="card-shadow rounded-2xl border border-[hsl(var(--card-border))] bg-[hsl(var(--card))] p-6 md:p-7"><div className="mb-7 flex items-start justify-between"><div><p className="mono text-[10px] uppercase tracking-[.17em] text-[hsl(var(--muted-foreground))]">{t('overview.yourRhythm')}</p><h2 className="mt-1 font-[var(--app-font-serif)] text-2xl font-semibold tracking-[-.03em]">{t('overview.recentActivity')}</h2></div><Link href="/maintenance" className="text-xs font-semibold text-[hsl(var(--primary))] hover:underline" data-testid="link-see-history">{t('overview.seeHistory')} <ChevronRight size={13} className="inline" /></Link></div>{activity.isLoading ? <div className="space-y-5"><Skeleton className="h-12" /><Skeleton className="h-12" /><Skeleton className="h-12" /></div> : activity.data?.length ? <div className="space-y-1">{activity.data.map(item => <div key={item.id} className="group flex items-center gap-4 rounded-xl px-2 py-3 transition hover:bg-[hsl(var(--muted))]" data-testid={`activity-item-${item.id}`}><div className={cx('grid h-10 w-10 shrink-0 place-items-center rounded-xl', item.type === 'fuel' ? 'bg-[hsl(var(--chart-3))]/15 text-[hsl(var(--chart-3))]' : 'bg-[hsl(var(--accent))]/25 text-[hsl(var(--primary))]')}>{item.type === 'fuel' ? <Droplets size={17} /> : <Wrench size={17} />}</div><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{item.type === 'maintenance' ? translateMaintenanceEntryText(item.title, t) : item.title}</p><p className="mt-0.5 text-xs text-[hsl(var(--muted-foreground))]">{formatDate(item.date, { day: '2-digit', month: 'short' })}{item.mileage ? ` · ${formatNumber(item.mileage)} ${t('common.km')}` : ''}</p></div><p className="mono text-sm font-medium">{formatCurrency(item.amount, item.currency)}</p><ChevronRight size={15} className="text-[hsl(var(--muted-foreground))]/40 transition group-hover:translate-x-1" /></div>)}</div> : <EmptyState icon={Activity} title={t('overview.storyStartsHere')} text={t('overview.addServiceOrFillup')} />} </section>
@@ -695,6 +698,149 @@ function FuelModal({ entry, onClose }: { entry: FuelEntry | null; onClose: () =>
   return <Modal title={entry ? t('fuel.editFillup') : t('fuel.logFillup')} onClose={onClose}><form onSubmit={submit} className="grid gap-4"><div className="grid gap-4 sm:grid-cols-2"><Field label={t('modal.date')} name="fuel-date" type="date" value={form.date} onChange={set('date')} required /><Field label={t('modal.mileage')} name="fuel-mileage" type="number" value={form.mileage} onChange={set('mileage')} required min="0" /></div><div className="grid gap-4 sm:grid-cols-2"><Field label={t('modal.litres')} name="fuel-liters" type="number" step="0.01" value={form.liters} onChange={set('liters')} required min="0.01" /><Field label={t('modal.pricePerLitre')} name="fuel-price" type="number" step="0.001" value={form.price} onChange={set('price')} required min="0.01" /></div><Field label={t('modal.station', { optional: t('common.optional') })} name="fuel-station" value={form.station} onChange={set('station')} placeholder={t('fuel.stationPlaceholder')} /><label className="flex items-center gap-3 rounded-xl bg-[hsl(var(--muted))] p-3 text-sm"><input data-testid="input-fuel-fulltank" type="checkbox" checked={form.full} onChange={event => setForm(previous => ({ ...previous, full: event.target.checked }))} className="h-4 w-4 accent-[hsl(var(--primary))]" /> {t('fuel.thisWasFullTank')}</label><label className="grid gap-1.5 text-sm font-medium">{t('maintenance.notes')}<textarea aria-label={t('maintenance.notes')} data-testid="input-fuel-notes" value={form.notes} onChange={event => setForm(previous => ({ ...previous, notes: event.target.value }))} rows={3} placeholder={t('fuel.notesPlaceholder')} className="resize-none rounded-xl border border-[hsl(var(--input))] bg-[hsl(var(--card))] p-3 text-sm outline-none focus:border-[hsl(var(--primary))]" /></label><div className="mt-2 flex justify-end gap-2"><Button kind="ghost" onClick={onClose}>{t('common.cancel')}</Button><Button type="submit" disabled={create.isPending || update.isPending} testId="button-save-fuel">{create.isPending || update.isPending ? t('common.saving') : entry ? t('common.saveChanges') : t('fuel.saveFillup')}</Button></div></form></Modal>;
 }
 
+function OtherCostsPage() {
+  const { t } = useI18n();
+  const [search, setSearch] = useState('');
+  const [category, setCategory] = useState('all');
+  const [modal, setModal] = useState<OtherCost | null | 'new'>(null);
+  const currency = useGetVehicle().data?.currency ?? 'PLN';
+  const q = useListOtherCosts({
+    search: search || undefined,
+    category: category === 'all' ? undefined : category,
+    limit: 100,
+  });
+  const hasFilters = Boolean(search) || category !== 'all';
+
+  return <>
+    <PageHeading
+      eyebrow={t('otherCosts.eyebrow')}
+      title={t('otherCosts.title')}
+      description={t('otherCosts.description')}
+      action={<Button onClick={() => setModal('new')} testId="button-add-other-cost"><Plus size={17} /> {t('otherCosts.addExpense')}</Button>}
+    />
+    <div className="mb-6 flex flex-col gap-3 sm:flex-row">
+      <div className="relative flex-1">
+        <Search size={17} className="absolute left-3.5 top-3.5 text-[hsl(var(--muted-foreground))]" />
+        <input
+          aria-label={t('otherCosts.searchPlaceholder')}
+          data-testid="input-search-other-costs"
+          value={search}
+          onChange={event => setSearch(event.target.value)}
+          placeholder={t('otherCosts.searchPlaceholder')}
+          className="h-11 w-full rounded-xl border border-[hsl(var(--input))] bg-[hsl(var(--card))] pl-10 pr-4 text-sm outline-none focus:border-[hsl(var(--primary))]"
+        />
+      </div>
+      <select
+        aria-label={t('otherCosts.allCategories')}
+        data-testid="select-other-cost-category"
+        value={category}
+        onChange={event => setCategory(event.target.value)}
+        className="h-11 rounded-xl border border-[hsl(var(--input))] bg-[hsl(var(--card))] px-3 text-sm outline-none"
+      >
+        <option value="all">{t('otherCosts.allCategories')}</option>
+        {otherCostCategoryKeys.map(value => <option key={value} value={value}>{t(`otherCosts.categories.${value}`)}</option>)}
+      </select>
+    </div>
+    {q.isLoading
+      ? <div className="space-y-3"><Skeleton className="h-24" /><Skeleton className="h-24" /><Skeleton className="h-24" /></div>
+      : q.isError
+        ? <EmptyState icon={Receipt} title={t('otherCosts.historyUnavailable')} text={t('otherCosts.historyUnavailableText')} action={<Button onClick={() => void q.refetch()}>{t('common.tryAgain')}</Button>} />
+        : q.data?.length
+          ? <div className="overflow-hidden rounded-2xl border border-[hsl(var(--card-border))] bg-[hsl(var(--card))]">{q.data.map(record => <OtherCostRow key={record.id} record={record} currency={currency} onEdit={() => setModal(record)} />)}</div>
+          : <EmptyState
+            icon={Receipt}
+            title={hasFilters ? t('otherCosts.noMatchingEntries') : t('otherCosts.noRecords')}
+            text={hasFilters ? t('otherCosts.noMatchingEntriesText') : t('otherCosts.noRecordsText')}
+            action={!hasFilters && <Button onClick={() => setModal('new')}><Plus size={16} /> {t('otherCosts.addFirst')}</Button>}
+          />}
+    {modal && <OtherCostModal record={modal === 'new' ? null : modal} onClose={() => setModal(null)} />}
+  </>;
+}
+
+function OtherCostRow({ record, currency, onEdit }: { record: OtherCost; currency: string; onEdit: () => void }) {
+  const { t, formatDate, formatCurrency } = useI18n();
+  const qc = useQueryClient();
+  const del = useDeleteOtherCost();
+  return <div className="group flex flex-col gap-4 border-b border-[hsl(var(--border))] p-5 last:border-0 sm:flex-row sm:items-center sm:px-6">
+    <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[hsl(var(--secondary))] text-[hsl(var(--primary))]"><Receipt size={18} /></div>
+    <div className="min-w-0 flex-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="font-semibold">{record.title}</h3>
+        <span className="rounded-full bg-[hsl(var(--muted))] px-2 py-0.5 text-[10px] font-medium text-[hsl(var(--muted-foreground))]">{t(`otherCosts.categories.${record.category}`)}</span>
+      </div>
+      {(record.vendor || record.notes) && <p className="mt-1 line-clamp-2 text-sm text-[hsl(var(--muted-foreground))]">{[record.vendor, record.notes].filter(Boolean).join(' · ')}</p>}
+      <p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">{formatDate(record.date, { day: '2-digit', month: 'short', year: 'numeric' })}</p>
+    </div>
+    <div className="flex items-center justify-between gap-4 sm:justify-end">
+      <span className="mono text-sm font-semibold">{formatCurrency(record.amount, currency)}</span>
+      <div className="flex opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100">
+        <Button kind="ghost" className="p-2" onClick={onEdit} testId={`button-edit-other-cost-${record.id}`} aria-label={t('common.edit')}><Pencil size={15} /></Button>
+        <Button kind="danger" className="p-2" onClick={() => { if (window.confirm(t('otherCosts.deleteConfirm'))) del.mutate({ id: record.id }, { onSuccess: () => { void qc.invalidateQueries({ queryKey: getListOtherCostsQueryKey() }); void qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() }); void qc.invalidateQueries({ queryKey: getGetActivityQueryKey() }); } }); }} testId={`button-delete-other-cost-${record.id}`} aria-label={t('otherCosts.deleteConfirm')}><Trash2 size={15} /></Button>
+      </div>
+    </div>
+  </div>;
+}
+
+function OtherCostModal({ record, onClose }: { record: OtherCost | null; onClose: () => void }) {
+  const { t } = useI18n();
+  const qc = useQueryClient();
+  const create = useCreateOtherCost();
+  const update = useUpdateOtherCost();
+  const vehicle = useGetVehicle().data;
+  const currency = vehicle?.currency ?? record?.currency ?? 'PLN';
+  const [form, setForm] = useState({
+    date: record?.date?.slice(0, 10) ?? today(),
+    title: record?.title ?? '',
+    category: record?.category ?? 'other',
+    amount: String(record?.amount ?? ''),
+    vendor: record?.vendor ?? '',
+    notes: record?.notes ?? '',
+  });
+  const set = (key: keyof typeof form) => (value: string) => setForm(previous => ({ ...previous, [key]: value }));
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    const data = {
+      date: form.date,
+      title: form.title.trim(),
+      category: form.category,
+      amount: Number(form.amount),
+      vendor: form.vendor.trim() || null,
+      notes: form.notes.trim() || null,
+    };
+    const done = () => {
+      void qc.invalidateQueries({ queryKey: getListOtherCostsQueryKey() });
+      void qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() });
+      void qc.invalidateQueries({ queryKey: getGetActivityQueryKey() });
+      onClose();
+    };
+    if (record) update.mutate({ id: record.id, data }, { onSuccess: done });
+    else create.mutate({ data }, { onSuccess: done });
+  };
+  return <Modal title={record ? t('otherCosts.editExpense') : t('otherCosts.addExpense')} onClose={onClose}>
+    <form onSubmit={submit} className="grid gap-4">
+      <Field label={t('modal.date')} name="other-cost-date" type="date" value={form.date} onChange={set('date')} required />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label={t('otherCosts.expenseName')} name="other-cost-title" value={form.title} onChange={set('title')} placeholder={t('otherCosts.titlePlaceholder')} required />
+        <label className="grid gap-1.5 text-sm font-medium text-[hsl(var(--foreground))]">
+          <span>{t('common.category')}</span>
+          <select data-testid="select-other-cost-form-category" value={form.category} onChange={event => set('category')(event.target.value)} className="h-11 rounded-xl border border-[hsl(var(--input))] bg-[hsl(var(--card))] px-3.5 text-sm outline-none focus:border-[hsl(var(--primary))]">
+            {otherCostCategoryKeys.map(value => <option key={value} value={value}>{t(`otherCosts.categories.${value}`)}</option>)}
+          </select>
+        </label>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label={t('otherCosts.amountInCurrency', { currency })} name="other-cost-amount" type="number" step="0.01" value={form.amount} onChange={set('amount')} required min="0" />
+        <Field label={t('otherCosts.vendor', { optional: t('common.optional') })} name="other-cost-vendor" value={form.vendor} onChange={set('vendor')} placeholder={t('otherCosts.vendorPlaceholder')} />
+      </div>
+      <label className="grid gap-1.5 text-sm font-medium">{t('otherCosts.notes')}<textarea aria-label={t('otherCosts.notes')} data-testid="input-other-cost-notes" value={form.notes} onChange={event => setForm(previous => ({ ...previous, notes: event.target.value }))} rows={3} placeholder={t('otherCosts.notesPlaceholder')} className="resize-none rounded-xl border border-[hsl(var(--input))] bg-[hsl(var(--card))] p-3 text-sm outline-none focus:border-[hsl(var(--primary))]" /></label>
+      <div className="mt-2 flex justify-end gap-2">
+        <Button kind="ghost" onClick={onClose}>{t('common.cancel')}</Button>
+        <Button type="submit" disabled={create.isPending || update.isPending} testId="button-save-other-cost">{create.isPending || update.isPending ? t('common.saving') : t('otherCosts.saveExpense')}</Button>
+      </div>
+    </form>
+  </Modal>;
+}
+
 function RemindersPage() {
   const { t } = useI18n();
   const [modal, setModal] = useState<Reminder | null | 'new'>(null);
@@ -814,7 +960,7 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
 }
 
 function Router() {
-  return <ErrorBoundary resetKey={location.pathname}><Shell><Switch><Route path="/" component={Overview} /><Route path="/maintenance" component={MaintenancePage} /><Route path="/fuel" component={FuelPage} /><Route path="/reminders" component={RemindersPage} /><Route path="/vehicle" component={VehiclePage} /><Route component={NotFound} /></Switch></Shell></ErrorBoundary>;
+  return <ErrorBoundary resetKey={location.pathname}><Shell><Switch><Route path="/" component={Overview} /><Route path="/maintenance" component={MaintenancePage} /><Route path="/fuel" component={FuelPage} /><Route path="/other-costs" component={OtherCostsPage} /><Route path="/reminders" component={RemindersPage} /><Route path="/vehicle" component={VehiclePage} /><Route component={NotFound} /></Switch></Shell></ErrorBoundary>;
 }
 
 function App() {
