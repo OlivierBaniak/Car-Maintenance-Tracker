@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request } from "express";
-import { and, asc, desc, eq, ilike, or } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, or } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
   fuelEntriesTable,
@@ -23,6 +23,8 @@ import {
   DeleteMaintenanceRecordParams,
   DeleteOtherCostParams,
   DeleteReminderParams,
+  ExportVehicleDataResponse,
+  ExportVehicleDataBody,
   GetActivityQueryParams,
   GetActivityResponse,
   GetDashboardResponse,
@@ -235,6 +237,67 @@ router.post("/vehicles", async (req, res): Promise<void> => {
     distanceUnit: "km",
   }).returning();
   res.status(201).json(CreateVehicleResponse.parse(vehicle));
+});
+
+router.post("/export-data", async (req, res): Promise<void> => {
+  const parsed = ExportVehicleDataBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const vehicleIds = parsed.data.vehicleIds;
+  if (new Set(vehicleIds).size !== vehicleIds.length) {
+    res.status(400).json({ error: "Vehicle IDs must not contain duplicates" });
+    return;
+  }
+  const vehicles = await db.select().from(vehiclesTable).where(inArray(vehiclesTable.id, vehicleIds));
+  if (vehicles.length !== vehicleIds.length) {
+    res.status(404).json({ error: "One or more selected vehicles were not found" });
+    return;
+  }
+  const vehiclesById = new Map(vehicles.map((vehicle) => [vehicle.id, vehicle]));
+  const [maintenanceRows, fuelGroups, otherCostRows, reminderRows] = await Promise.all([
+    db
+      .select()
+      .from(maintenanceRecordsTable)
+      .where(inArray(maintenanceRecordsTable.vehicleId, vehicleIds))
+      .orderBy(desc(maintenanceRecordsTable.date), desc(maintenanceRecordsTable.id)),
+    Promise.all(vehicles.map(async (vehicle) => ({
+      vehicleId: vehicle.id,
+      entries: await fuelWithEconomy(vehicle.id),
+    }))),
+    db
+      .select()
+      .from(otherCostsTable)
+      .where(inArray(otherCostsTable.vehicleId, vehicleIds))
+      .orderBy(desc(otherCostsTable.date), desc(otherCostsTable.id)),
+    db
+      .select()
+      .from(remindersTable)
+      .where(inArray(remindersTable.vehicleId, vehicleIds))
+      .orderBy(asc(remindersTable.nextDueDate), asc(remindersTable.nextDueMileage)),
+  ]);
+  const fuelByVehicleId = new Map(fuelGroups.map((group) => [group.vehicleId, group.entries]));
+  const exportData = vehicleIds.map((vehicleId) => {
+    const vehicle = vehiclesById.get(vehicleId)!;
+    return {
+      vehicle,
+      maintenanceRecords: maintenanceRows
+        .filter((record) => record.vehicleId === vehicleId)
+        .map((record) => ({ ...maintenanceResponse(record), currency: vehicle.currency })),
+      fuelEntries: (fuelByVehicleId.get(vehicleId) ?? [])
+        .map((entry) => ({ ...entry, currency: vehicle.currency })),
+      otherCosts: otherCostRows
+        .filter((record) => record.vehicleId === vehicleId)
+        .map((record) => ({ ...record, currency: vehicle.currency })),
+      reminders: reminderRows
+        .filter((reminder) => reminder.vehicleId === vehicleId)
+        .map((reminder) => reminderResponse(reminder, vehicle.currentMileage)),
+    };
+  });
+
+  res.json(ExportVehicleDataResponse.parse({ vehicles: exportData }));
 });
 
 router.get("/dashboard", async (req, res): Promise<void> => {

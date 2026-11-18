@@ -96,6 +96,15 @@ export interface VehicleInput {
   distanceUnit?: VehicleInputDistanceUnit;
 }
 
+export interface ExportDataInput {
+  /**
+     * @minItems 1
+     * @maxItems 100
+     * @items.minimum 1
+     */
+  vehicleIds: number[];
+}
+
 export interface MaintenancePart {
   /** @minLength 1 */
   name: string;
@@ -130,6 +139,92 @@ export interface MaintenanceRecord {
   receiptUrl?: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface FuelEntry {
+  id: number;
+  date: string;
+  /** @minimum 0 */
+  mileage: number;
+  /** @exclusiveMinimum 0 */
+  liters: number;
+  /** @exclusiveMinimum 0 */
+  pricePerLiter: number;
+  /** @minimum 0 */
+  totalCost: number;
+  currency: string;
+  /** @nullable */
+  station?: string | null;
+  /** @nullable */
+  notes?: string | null;
+  isFullTank: boolean;
+  /** @nullable */
+  calculatedEconomy?: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OtherCost {
+  id: number;
+  date: string;
+  title: string;
+  category: string;
+  /** @minimum 0 */
+  amount: number;
+  currency: string;
+  /** @nullable */
+  vendor: string | null;
+  /** @nullable */
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ReminderStatus = typeof ReminderStatus[keyof typeof ReminderStatus];
+
+
+export const ReminderStatus = {
+  upcoming: 'upcoming',
+  due: 'due',
+  overdue: 'overdue',
+} as const;
+
+export interface Reminder {
+  id: number;
+  title: string;
+  category: string;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  intervalKm: number | null;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  intervalMonths: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  nextDueMileage: number | null;
+  /** @nullable */
+  nextDueDate: string | null;
+  status: ReminderStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ExportVehicleData {
+  vehicle: Vehicle;
+  maintenanceRecords: MaintenanceRecord[];
+  fuelEntries: FuelEntry[];
+  otherCosts: OtherCost[];
+  reminders: Reminder[];
+}
+
+export interface ExportDataResponse {
+  vehicles: ExportVehicleData[];
 }
 
 export interface MaintenancePeriodSummary {
@@ -180,29 +275,6 @@ export interface MaintenanceRecordInput {
 
 export type MaintenanceRecordUpdate = MaintenanceRecordInput;
 
-export interface FuelEntry {
-  id: number;
-  date: string;
-  /** @minimum 0 */
-  mileage: number;
-  /** @exclusiveMinimum 0 */
-  liters: number;
-  /** @exclusiveMinimum 0 */
-  pricePerLiter: number;
-  /** @minimum 0 */
-  totalCost: number;
-  currency: string;
-  /** @nullable */
-  station?: string | null;
-  /** @nullable */
-  notes?: string | null;
-  isFullTank: boolean;
-  /** @nullable */
-  calculatedEconomy?: number | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
 export interface FuelPeriodSummary {
   period: string;
   /** @minimum 0 */
@@ -248,22 +320,6 @@ export interface FuelEntryInput {
 
 export type FuelEntryUpdate = FuelEntryInput;
 
-export interface OtherCost {
-  id: number;
-  date: string;
-  title: string;
-  category: string;
-  /** @minimum 0 */
-  amount: number;
-  currency: string;
-  /** @nullable */
-  vendor: string | null;
-  /** @nullable */
-  notes: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
 export interface OtherCostInput {
   date: string;
   /** @minLength 1 */
@@ -279,41 +335,6 @@ export interface OtherCostInput {
 }
 
 export type OtherCostUpdate = OtherCostInput;
-
-export type ReminderStatus = typeof ReminderStatus[keyof typeof ReminderStatus];
-
-
-export const ReminderStatus = {
-  upcoming: 'upcoming',
-  due: 'due',
-  overdue: 'overdue',
-} as const;
-
-export interface Reminder {
-  id: number;
-  title: string;
-  category: string;
-  /**
-     * @minimum 1
-     * @nullable
-     */
-  intervalKm: number | null;
-  /**
-     * @minimum 1
-     * @nullable
-     */
-  intervalMonths: number | null;
-  /**
-     * @minimum 0
-     * @nullable
-     */
-  nextDueMileage: number | null;
-  /** @nullable */
-  nextDueDate: string | null;
-  status: ReminderStatus;
-  createdAt: string;
-  updatedAt: string;
-}
 
 export interface ReminderInput {
   /** @minLength 1 */

@@ -20,6 +20,8 @@ tags:
     description: Maintenance reminders
   - name: other-costs
     description: Other vehicle expenses
+  - name: export
+    description: Export and print vehicle records
 paths:
   /healthz:
     get:
@@ -94,6 +96,32 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Vehicle"
+  /export-data:
+    post:
+      operationId: exportVehicleData
+      tags: [export]
+      summary: Get complete records for selected vehicles
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExportDataInput"
+      responses:
+        "200":
+          description: Complete data for the selected vehicles
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExportDataResponse"
+        "400":
+          description: Invalid export request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /dashboard:
     get:
       operationId: getDashboard
@@ -548,6 +576,40 @@ components:
         fuelType: { type: string, enum: [gasoline, diesel, lpg, hybrid], default: gasoline }
         currency: { type: string, minLength: 1 }
         distanceUnit: { type: string, enum: [km], default: km }
+    ExportDataInput:
+      type: object
+      required: [vehicleIds]
+      properties:
+        vehicleIds:
+          type: array
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+          items: { type: integer, minimum: 1 }
+    ExportVehicleData:
+      type: object
+      required: [vehicle, maintenanceRecords, fuelEntries, otherCosts, reminders]
+      properties:
+        vehicle: { $ref: "#/components/schemas/Vehicle" }
+        maintenanceRecords:
+          type: array
+          items: { $ref: "#/components/schemas/MaintenanceRecord" }
+        fuelEntries:
+          type: array
+          items: { $ref: "#/components/schemas/FuelEntry" }
+        otherCosts:
+          type: array
+          items: { $ref: "#/components/schemas/OtherCost" }
+        reminders:
+          type: array
+          items: { $ref: "#/components/schemas/Reminder" }
+    ExportDataResponse:
+      type: object
+      required: [vehicles]
+      properties:
+        vehicles:
+          type: array
+          items: { $ref: "#/components/schemas/ExportVehicleData" }
     MaintenanceRecord:
       type: object
       required: [id, date, mileage, category, title, partsDetails, totalCost, currency, isDiy, createdAt, updatedAt]

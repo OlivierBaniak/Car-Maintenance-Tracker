@@ -171,6 +171,134 @@ export const CreateVehicleResponse = zod.object({
 
 
 /**
+ * @summary Get complete records for selected vehicles
+ */
+
+export const exportVehicleDataBodyVehicleIdsMax = 100;
+
+
+
+export const ExportVehicleDataBody = zod.object({
+  "vehicleIds": zod.array(zod.number().int().min(1)).min(1).max(exportVehicleDataBodyVehicleIdsMax)
+})
+
+export const exportVehicleDataResponseVehiclesItemVehicleCurrentMileageMin = 0;
+
+
+export const exportVehicleDataResponseVehiclesItemMaintenanceRecordsItemMileageMin = 0;
+
+export const exportVehicleDataResponseVehiclesItemMaintenanceRecordsItemLaborCostMin = 0;
+
+export const exportVehicleDataResponseVehiclesItemMaintenanceRecordsItemPartsCostMin = 0;
+
+
+export const exportVehicleDataResponseVehiclesItemMaintenanceRecordsItemPartsDetailsItemPriceMin = 0;
+
+export const exportVehicleDataResponseVehiclesItemMaintenanceRecordsItemOtherCostMin = 0;
+
+export const exportVehicleDataResponseVehiclesItemMaintenanceRecordsItemTotalCostMin = 0;
+
+export const exportVehicleDataResponseVehiclesItemFuelEntriesItemMileageMin = 0;
+
+export const exportVehicleDataResponseVehiclesItemFuelEntriesItemLitersExclusiveMin = 0;
+
+export const exportVehicleDataResponseVehiclesItemFuelEntriesItemPricePerLiterExclusiveMin = 0;
+
+export const exportVehicleDataResponseVehiclesItemFuelEntriesItemTotalCostMin = 0;
+
+export const exportVehicleDataResponseVehiclesItemOtherCostsItemAmountMin = 0;
+
+
+
+export const exportVehicleDataResponseVehiclesItemRemindersItemNextDueMileageMin = 0;
+
+
+
+export const ExportVehicleDataResponse = zod.object({
+  "vehicles": zod.array(zod.object({
+  "vehicle": zod.object({
+  "id": zod.number().int(),
+  "make": zod.string(),
+  "model": zod.string(),
+  "year": zod.number().int(),
+  "trim": zod.string().nullish(),
+  "licensePlate": zod.string().nullish(),
+  "vin": zod.string().nullish(),
+  "purchaseDate": zod.coerce.date().nullish(),
+  "currentMileage": zod.number().int().min(exportVehicleDataResponseVehiclesItemVehicleCurrentMileageMin),
+  "fuelType": zod.enum(['gasoline', 'diesel', 'lpg', 'hybrid']),
+  "currency": zod.string().min(1),
+  "distanceUnit": zod.enum(['km']),
+  "createdAt": zod.coerce.date().optional(),
+  "updatedAt": zod.coerce.date().optional()
+}),
+  "maintenanceRecords": zod.array(zod.object({
+  "id": zod.number().int(),
+  "date": zod.coerce.date(),
+  "mileage": zod.number().int().min(exportVehicleDataResponseVehiclesItemMaintenanceRecordsItemMileageMin),
+  "category": zod.string(),
+  "title": zod.string(),
+  "description": zod.string().nullish(),
+  "provider": zod.string().nullish(),
+  "laborCost": zod.number().min(exportVehicleDataResponseVehiclesItemMaintenanceRecordsItemLaborCostMin).optional(),
+  "partsCost": zod.number().min(exportVehicleDataResponseVehiclesItemMaintenanceRecordsItemPartsCostMin).optional(),
+  "partsDetails": zod.array(zod.object({
+  "name": zod.string().min(1),
+  "price": zod.number().min(exportVehicleDataResponseVehiclesItemMaintenanceRecordsItemPartsDetailsItemPriceMin),
+  "isUnitemized": zod.boolean().optional()
+})),
+  "otherCost": zod.number().min(exportVehicleDataResponseVehiclesItemMaintenanceRecordsItemOtherCostMin).optional(),
+  "totalCost": zod.number().min(exportVehicleDataResponseVehiclesItemMaintenanceRecordsItemTotalCostMin),
+  "currency": zod.string(),
+  "isDiy": zod.boolean(),
+  "receiptUrl": zod.string().url().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "fuelEntries": zod.array(zod.object({
+  "id": zod.number().int(),
+  "date": zod.coerce.date(),
+  "mileage": zod.number().int().min(exportVehicleDataResponseVehiclesItemFuelEntriesItemMileageMin),
+  "liters": zod.number().gt(exportVehicleDataResponseVehiclesItemFuelEntriesItemLitersExclusiveMin),
+  "pricePerLiter": zod.number().gt(exportVehicleDataResponseVehiclesItemFuelEntriesItemPricePerLiterExclusiveMin),
+  "totalCost": zod.number().min(exportVehicleDataResponseVehiclesItemFuelEntriesItemTotalCostMin),
+  "currency": zod.string(),
+  "station": zod.string().nullish(),
+  "notes": zod.string().nullish(),
+  "isFullTank": zod.boolean(),
+  "calculatedEconomy": zod.number().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "otherCosts": zod.array(zod.object({
+  "id": zod.number().int(),
+  "date": zod.coerce.date(),
+  "title": zod.string(),
+  "category": zod.string(),
+  "amount": zod.number().min(exportVehicleDataResponseVehiclesItemOtherCostsItemAmountMin),
+  "currency": zod.string(),
+  "vendor": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "reminders": zod.array(zod.object({
+  "id": zod.number().int(),
+  "title": zod.string(),
+  "category": zod.string(),
+  "intervalKm": zod.number().int().min(1).nullable(),
+  "intervalMonths": zod.number().int().min(1).nullable(),
+  "nextDueMileage": zod.number().int().min(exportVehicleDataResponseVehiclesItemRemindersItemNextDueMileageMin).nullable(),
+  "nextDueDate": zod.coerce.date().nullable(),
+  "status": zod.enum(['upcoming', 'due', 'overdue']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+}))
+})
+
+
+/**
  * @summary Get dashboard totals and recent activity
  */
 export const getDashboardResponseTotalMaintenanceCostMin = 0;

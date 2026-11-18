@@ -22,6 +22,9 @@ import type {
 import type {
   ActivityItem,
   Dashboard,
+  Error,
+  ExportDataInput,
+  ExportDataResponse,
   FuelEntry,
   FuelEntryInput,
   FuelEntryUpdate,
@@ -479,6 +482,94 @@ export const useCreateVehicle = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getCreateVehicleMutationOptions(options));
+    }
+
+export const getExportVehicleDataUrl = () => {
+
+
+
+
+  return `/api/export-data`
+}
+
+/**
+ * @summary Get complete records for selected vehicles
+ */
+export const exportVehicleData = async (exportDataInput: ExportDataInput, options?: Parameters<typeof customFetch>[1]): Promise<ExportDataResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ExportDataResponse>(getExportVehicleDataUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(exportDataInput)
+  }
+);}
+
+
+
+
+
+export const getExportVehicleDataMutationKey = () => ['exportVehicleData'] as const;
+
+export const getExportVehicleDataMutationOptions = <TError = ErrorType<Error | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exportVehicleData>>, TError,ExportVehicleDataMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof exportVehicleData>>, TError,ExportVehicleDataMutationVariables, TContext> => {
+
+const mutationKey = getExportVehicleDataMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof exportVehicleData>>, ExportVehicleDataMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  exportVehicleData(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ExportVehicleDataMutationResult = NonNullable<Awaited<ReturnType<typeof exportVehicleData>>>
+    export type ExportVehicleDataMutationBody = BodyType<ExportDataInput>
+    export type ExportVehicleDataMutationError = ErrorType<Error | NotFoundResponse>
+    export type ExportVehicleDataMutationVariables = {data: BodyType<ExportDataInput>}
+
+    /**
+ * @summary Get complete records for selected vehicles
+ */
+export const useExportVehicleData = <TError = ErrorType<Error | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exportVehicleData>>, TError,ExportVehicleDataMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof exportVehicleData>>,
+        TError,
+        ExportVehicleDataMutationVariables,
+        TContext
+      > => {
+      return useMutation(getExportVehicleDataMutationOptions(options));
     }
 
 export const getGetDashboardUrl = () => {

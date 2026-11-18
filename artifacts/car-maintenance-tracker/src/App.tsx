@@ -11,8 +11,8 @@ import {
   YAxis,
 } from 'recharts';
 import {
-  Activity, Bell, CalendarDays, CarFront, ChevronRight, CircleDollarSign, Droplets,
-  Gauge, LayoutDashboard, Menu, Moon, Pencil, Plus, Receipt, Search, Settings2, Sun, Trash2, TrendingUp,
+  Activity, Bell, CalendarDays, CarFront, ChevronRight, CircleDollarSign, Download, Droplets,
+  Gauge, LayoutDashboard, Menu, Moon, Pencil, Plus, Printer, Receipt, Search, Settings2, Sun, Trash2, TrendingUp,
   Wrench, X, Fuel,
 } from 'lucide-react';
 import {
@@ -27,6 +27,7 @@ import {
 } from '@workspace/api-client-react';
 import type { FuelEntry, FuelStatistics, MaintenancePart, MaintenanceRecord, MaintenanceStatistics, OtherCost, Reminder, Vehicle } from '@workspace/api-client-react';
 import NotFound from '@/pages/not-found';
+import ExportPage from '@/pages/data-export';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -191,6 +192,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     { href: '/maintenance', key: 'maintenance', label: t('navigation.maintenance'), icon: Wrench },
     { href: '/fuel', key: 'fuel', label: t('navigation.fuel'), icon: Fuel },
     { href: '/other-costs', key: 'otherCosts', label: t('navigation.otherCosts'), icon: Receipt },
+    { href: '/export', key: 'export', label: t('navigation.export'), icon: Download },
     { href: '/reminders', key: 'reminders', label: t('navigation.reminders'), icon: Bell },
   ];
   return <div className="texture flex min-h-[100dvh] bg-[hsl(var(--background))] text-[hsl(var(--foreground))]">
@@ -978,7 +980,7 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
 }
 
 function Router() {
-  return <ErrorBoundary resetKey={location.pathname}><Shell><Switch><Route path="/" component={Overview} /><Route path="/maintenance" component={MaintenancePage} /><Route path="/fuel" component={FuelPage} /><Route path="/other-costs" component={OtherCostsPage} /><Route path="/reminders" component={RemindersPage} /><Route path="/vehicle" component={VehiclePage} /><Route component={NotFound} /></Switch></Shell></ErrorBoundary>;
+  return <ErrorBoundary resetKey={location.pathname}><Shell><Switch><Route path="/" component={Overview} /><Route path="/maintenance" component={MaintenancePage} /><Route path="/fuel" component={FuelPage} /><Route path="/other-costs" component={OtherCostsPage} /><Route path="/export" component={ExportPage} /><Route path="/reminders" component={RemindersPage} /><Route path="/vehicle" component={VehiclePage} /><Route component={NotFound} /></Switch></Shell></ErrorBoundary>;
 }
 
 function App() {
