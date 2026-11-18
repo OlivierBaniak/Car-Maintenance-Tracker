@@ -10,6 +10,10 @@ export const pl: Translation = {
     english: 'English',
     polish: 'Polski',
   },
+  theme: {
+    switchToDark: 'Włącz ciemny motyw',
+    switchToLight: 'Włącz jasny motyw',
+  },
   navigation: {
     overview: 'Przegląd',
     maintenance: 'Serwis',

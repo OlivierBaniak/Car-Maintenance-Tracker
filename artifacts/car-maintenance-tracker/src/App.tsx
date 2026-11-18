@@ -12,7 +12,7 @@ import {
 } from 'recharts';
 import {
   Activity, Bell, CalendarDays, CarFront, ChevronRight, CircleDollarSign, Droplets,
-  Gauge, LayoutDashboard, Menu, Pencil, Plus, Receipt, Search, Settings2, Trash2, TrendingUp,
+  Gauge, LayoutDashboard, Menu, Moon, Pencil, Plus, Receipt, Search, Settings2, Sun, Trash2, TrendingUp,
   Wrench, X, Fuel,
 } from 'lucide-react';
 import {
@@ -31,6 +31,7 @@ import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { I18nProvider, useI18n, type Locale } from '@/i18n';
+import { ThemeProvider, useTheme } from '@/theme';
 
 const queryClient = new QueryClient();
 const today = () => new Date().toISOString().slice(0, 10);
@@ -151,6 +152,21 @@ function LanguageSwitcher() {
   </label>;
 }
 
+function ThemeSwitcher() {
+  const { theme, toggleTheme } = useTheme();
+  const { t } = useI18n();
+  const nextThemeLabel = theme === 'light' ? t('theme.switchToDark') : t('theme.switchToLight');
+  const Icon = theme === 'light' ? Moon : Sun;
+  return <button
+    type="button"
+    aria-label={nextThemeLabel}
+    title={nextThemeLabel}
+    onClick={toggleTheme}
+    data-testid="button-toggle-theme"
+    className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[hsl(var(--border))] bg-[hsl(var(--card))] text-[hsl(var(--foreground))] transition hover:bg-[hsl(var(--muted))]"
+  ><Icon size={16} /></button>;
+}
+
 function Shell({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -221,6 +237,7 @@ function Shell({ children }: { children: React.ReactNode }) {
             </select>
           </label>}
           <LanguageSwitcher />
+          <ThemeSwitcher />
           <div className="hidden items-center gap-2 rounded-full border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 py-2 text-xs text-[hsl(var(--muted-foreground))] md:flex"><CalendarDays size={14} /> {formatDate(new Date().toISOString(), { weekday: 'short', day: 'numeric', month: 'short' })}</div>
           <Link href="/vehicle" className="grid h-9 w-9 place-items-center rounded-full bg-[hsl(var(--primary))] text-xs font-bold text-[hsl(var(--accent))]" data-testid="link-header-settings">MC</Link>
         </div>
@@ -965,7 +982,7 @@ function Router() {
 }
 
 function App() {
-  return <QueryClientProvider client={queryClient}><VehicleSelectionProvider><I18nProvider><TooltipProvider><WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}><Router /></WouterRouter><Toaster /></TooltipProvider></I18nProvider></VehicleSelectionProvider></QueryClientProvider>;
+  return <QueryClientProvider client={queryClient}><VehicleSelectionProvider><ThemeProvider><I18nProvider><TooltipProvider><WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}><Router /></WouterRouter><Toaster /></TooltipProvider></I18nProvider></ThemeProvider></VehicleSelectionProvider></QueryClientProvider>;
 }
 
 export default App;

@@ -8,6 +8,10 @@ export const en = {
     english: 'English',
     polish: 'Polski',
   },
+  theme: {
+    switchToDark: 'Switch to dark theme',
+    switchToLight: 'Switch to light theme',
+  },
   navigation: {
     overview: 'Overview',
     maintenance: 'Maintenance',
