@@ -20,6 +20,7 @@ export const VehicleFuelType = {
   gasoline: 'gasoline',
   diesel: 'diesel',
   lpg: 'lpg',
+  hybrid: 'hybrid',
 } as const;
 
 export type VehicleDistanceUnit = typeof VehicleDistanceUnit[keyof typeof VehicleDistanceUnit];
@@ -59,6 +60,7 @@ export const VehicleInputFuelType = {
   gasoline: 'gasoline',
   diesel: 'diesel',
   lpg: 'lpg',
+  hybrid: 'hybrid',
 } as const;
 
 export type VehicleInputDistanceUnit = typeof VehicleInputDistanceUnit[keyof typeof VehicleInputDistanceUnit];

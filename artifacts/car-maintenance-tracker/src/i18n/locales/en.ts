@@ -256,6 +256,7 @@ export const en = {
       gasoline: 'Gasoline',
       diesel: 'Diesel',
       lpg: 'LPG',
+      hybrid: 'Hybrid',
     },
     currency: 'Currency',
     currencyHint: 'Used for all costs in your logbook.',

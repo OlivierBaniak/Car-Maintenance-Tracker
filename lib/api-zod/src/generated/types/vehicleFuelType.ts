@@ -13,4 +13,5 @@ export const VehicleFuelType = {
   gasoline: 'gasoline',
   diesel: 'diesel',
   lpg: 'lpg',
+  hybrid: 'hybrid',
 } as const;

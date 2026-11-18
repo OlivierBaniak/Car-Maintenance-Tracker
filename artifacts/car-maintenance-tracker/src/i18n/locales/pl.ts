@@ -258,6 +258,7 @@ export const pl: Translation = {
       gasoline: 'Benzyna',
       diesel: 'Diesel',
       lpg: 'LPG',
+      hybrid: 'Hybryda',
     },
     currency: 'Waluta',
     currencyHint: 'Waluta używana dla wszystkich kosztów w dzienniku.',
