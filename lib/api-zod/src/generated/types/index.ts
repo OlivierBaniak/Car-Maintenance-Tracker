@@ -36,5 +36,7 @@ export * from './reminderStatus';
 export * from './reminderUpdate';
 export * from './vehicle';
 export * from './vehicleDistanceUnit';
+export * from './vehicleFuelType';
 export * from './vehicleInput';
 export * from './vehicleInputDistanceUnit';
+export * from './vehicleInputFuelType';

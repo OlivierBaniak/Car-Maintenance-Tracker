@@ -12,6 +12,7 @@ export const vehiclesTable = pgTable("vehicles", {
   vin: text("vin"),
   purchaseDate: date("purchase_date", { mode: "string" }),
   currentMileage: integer("current_mileage").notNull().default(0),
+  fuelType: text("fuel_type").notNull().default("gasoline"),
   currency: text("currency").notNull().default("PLN"),
   distanceUnit: text("distance_unit").notNull().default("km"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

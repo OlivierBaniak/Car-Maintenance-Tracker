@@ -13,6 +13,15 @@ export interface Error {
   error: string;
 }
 
+export type VehicleFuelType = typeof VehicleFuelType[keyof typeof VehicleFuelType];
+
+
+export const VehicleFuelType = {
+  gasoline: 'gasoline',
+  diesel: 'diesel',
+  lpg: 'lpg',
+} as const;
+
 export type VehicleDistanceUnit = typeof VehicleDistanceUnit[keyof typeof VehicleDistanceUnit];
 
 
@@ -35,12 +44,22 @@ export interface Vehicle {
   purchaseDate?: string | null;
   /** @minimum 0 */
   currentMileage: number;
+  fuelType: VehicleFuelType;
   /** @minLength 1 */
   currency: string;
   distanceUnit: VehicleDistanceUnit;
   createdAt?: string;
   updatedAt?: string;
 }
+
+export type VehicleInputFuelType = typeof VehicleInputFuelType[keyof typeof VehicleInputFuelType];
+
+
+export const VehicleInputFuelType = {
+  gasoline: 'gasoline',
+  diesel: 'diesel',
+  lpg: 'lpg',
+} as const;
 
 export type VehicleInputDistanceUnit = typeof VehicleInputDistanceUnit[keyof typeof VehicleInputDistanceUnit];
 
@@ -69,6 +88,7 @@ export interface VehicleInput {
   purchaseDate?: string | null;
   /** @minimum 0 */
   currentMileage: number;
+  fuelType: VehicleInputFuelType;
   /** @minLength 1 */
   currency: string;
   distanceUnit?: VehicleInputDistanceUnit;

@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { VehicleDistanceUnit } from './vehicleDistanceUnit';
+import type { VehicleFuelType } from './vehicleFuelType';
 
 export interface Vehicle {
   id: number;
@@ -22,6 +23,7 @@ export interface Vehicle {
   purchaseDate?: Date | null;
   /** @minimum 0 */
   currentMileage: number;
+  fuelType: VehicleFuelType;
   /** @minLength 1 */
   currency: string;
   distanceUnit: VehicleDistanceUnit;

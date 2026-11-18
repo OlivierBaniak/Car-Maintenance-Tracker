@@ -251,6 +251,12 @@ export const en = {
     makePlaceholder: 'Volvo',
     modelPlaceholder: 'V40',
     currentMileage: 'Current mileage',
+    fuelType: 'Fuel type',
+    fuelTypes: {
+      gasoline: 'Gasoline',
+      diesel: 'Diesel',
+      lpg: 'LPG',
+    },
     currency: 'Currency',
     currencyHint: 'Used for all costs in your logbook.',
     currencyPlaceholder: 'PLN',

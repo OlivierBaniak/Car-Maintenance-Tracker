@@ -35,6 +35,7 @@ export const GetVehicleResponse = zod.object({
   "vin": zod.string().nullish(),
   "purchaseDate": zod.coerce.date().nullish(),
   "currentMileage": zod.number().int().min(getVehicleResponseCurrentMileageMin),
+  "fuelType": zod.enum(['gasoline', 'diesel', 'lpg']),
   "currency": zod.string().min(1),
   "distanceUnit": zod.enum(['km']),
   "createdAt": zod.coerce.date().optional(),
@@ -52,7 +53,7 @@ export const upsertVehicleBodyYearMax = 2100;
 
 export const upsertVehicleBodyCurrentMileageMin = 0;
 
-
+export const upsertVehicleBodyFuelTypeDefault = `gasoline`;
 export const upsertVehicleBodyDistanceUnitDefault = `km`;
 
 export const UpsertVehicleBody = zod.object({
@@ -64,6 +65,7 @@ export const UpsertVehicleBody = zod.object({
   "vin": zod.string().nullish(),
   "purchaseDate": zod.coerce.date().nullish(),
   "currentMileage": zod.number().int().min(upsertVehicleBodyCurrentMileageMin),
+  "fuelType": zod.enum(['gasoline', 'diesel', 'lpg']).default(upsertVehicleBodyFuelTypeDefault),
   "currency": zod.string().min(1),
   "distanceUnit": zod.enum(['km']).default(upsertVehicleBodyDistanceUnitDefault)
 })
@@ -83,6 +85,7 @@ export const UpsertVehicleResponse = zod.object({
   "vin": zod.string().nullish(),
   "purchaseDate": zod.coerce.date().nullish(),
   "currentMileage": zod.number().int().min(upsertVehicleResponseCurrentMileageMin),
+  "fuelType": zod.enum(['gasoline', 'diesel', 'lpg']),
   "currency": zod.string().min(1),
   "distanceUnit": zod.enum(['km']),
   "createdAt": zod.coerce.date().optional(),
@@ -108,6 +111,7 @@ export const ListVehiclesResponseItem = zod.object({
   "vin": zod.string().nullish(),
   "purchaseDate": zod.coerce.date().nullish(),
   "currentMileage": zod.number().int().min(listVehiclesResponseCurrentMileageMin),
+  "fuelType": zod.enum(['gasoline', 'diesel', 'lpg']),
   "currency": zod.string().min(1),
   "distanceUnit": zod.enum(['km']),
   "createdAt": zod.coerce.date().optional(),
@@ -126,7 +130,7 @@ export const createVehicleBodyYearMax = 2100;
 
 export const createVehicleBodyCurrentMileageMin = 0;
 
-
+export const createVehicleBodyFuelTypeDefault = `gasoline`;
 export const createVehicleBodyDistanceUnitDefault = `km`;
 
 export const CreateVehicleBody = zod.object({
@@ -138,6 +142,7 @@ export const CreateVehicleBody = zod.object({
   "vin": zod.string().nullish(),
   "purchaseDate": zod.coerce.date().nullish(),
   "currentMileage": zod.number().int().min(createVehicleBodyCurrentMileageMin),
+  "fuelType": zod.enum(['gasoline', 'diesel', 'lpg']).default(createVehicleBodyFuelTypeDefault),
   "currency": zod.string().min(1),
   "distanceUnit": zod.enum(['km']).default(createVehicleBodyDistanceUnitDefault)
 })
@@ -157,6 +162,7 @@ export const CreateVehicleResponse = zod.object({
   "vin": zod.string().nullish(),
   "purchaseDate": zod.coerce.date().nullish(),
   "currentMileage": zod.number().int().min(createVehicleResponseCurrentMileageMin),
+  "fuelType": zod.enum(['gasoline', 'diesel', 'lpg']),
   "currency": zod.string().min(1),
   "distanceUnit": zod.enum(['km']),
   "createdAt": zod.coerce.date().optional(),

@@ -253,6 +253,12 @@ export const pl: Translation = {
     makePlaceholder: 'Volvo',
     modelPlaceholder: 'V40',
     currentMileage: 'Aktualny przebieg',
+    fuelType: 'Rodzaj paliwa',
+    fuelTypes: {
+      gasoline: 'Benzyna',
+      diesel: 'Diesel',
+      lpg: 'LPG',
+    },
     currency: 'Waluta',
     currencyHint: 'Waluta używana dla wszystkich kosztów w dzienniku.',
     currencyPlaceholder: 'PLN',

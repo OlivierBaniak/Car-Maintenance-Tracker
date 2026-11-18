@@ -885,9 +885,9 @@ function VehiclePage() {
   const v = q.data && (!activeVehicleId || String(q.data.id) === activeVehicleId) ? q.data : undefined;
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
-  const emptyForm = () => ({ make: '', model: '', year: String(new Date().getFullYear()), trim: '', plate: '', vin: '', purchase: '', mileage: '0', currency: 'PLN' });
+  const emptyForm = () => ({ make: '', model: '', year: String(new Date().getFullYear()), trim: '', plate: '', vin: '', purchase: '', mileage: '0', fuelType: 'gasoline', currency: 'PLN' });
   const [form, setForm] = useState(emptyForm);
-  const toForm = (vehicle: Vehicle) => ({ make: vehicle.make, model: vehicle.model, year: String(vehicle.year), trim: vehicle.trim ?? '', plate: vehicle.licensePlate ?? '', vin: vehicle.vin ?? '', purchase: vehicle.purchaseDate?.slice(0, 10) ?? '', mileage: String(vehicle.currentMileage), currency: vehicle.currency });
+  const toForm = (vehicle: Vehicle) => ({ make: vehicle.make, model: vehicle.model, year: String(vehicle.year), trim: vehicle.trim ?? '', plate: vehicle.licensePlate ?? '', vin: vehicle.vin ?? '', purchase: vehicle.purchaseDate?.slice(0, 10) ?? '', mileage: String(vehicle.currentMileage), fuelType: vehicle.fuelType, currency: vehicle.currency });
   useEffect(() => {
     if (adding) return;
     if (v) {
@@ -901,7 +901,7 @@ function VehiclePage() {
   const set = (key: keyof typeof form) => (value: string) => setForm(previous => ({ ...previous, [key]: value }));
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
-    const data = { make: form.make, model: form.model, year: Number(form.year), trim: form.trim || null, licensePlate: form.plate || null, vin: form.vin || null, purchaseDate: form.purchase || null, currentMileage: Number(form.mileage), currency: form.currency, distanceUnit: 'km' as const };
+    const data = { make: form.make, model: form.model, year: Number(form.year), trim: form.trim || null, licensePlate: form.plate || null, vin: form.vin || null, purchaseDate: form.purchase || null, currentMileage: Number(form.mileage), fuelType: form.fuelType as Vehicle['fuelType'], currency: form.currency, distanceUnit: 'km' as const };
     const finish = (vehicle: Vehicle) => {
       setAdding(false);
       setEditing(false);
@@ -936,6 +936,7 @@ function VehiclePage() {
           <Field label={t('vehicle.year')} name="vehicle-year" type="number" value={form.year} onChange={set('year')} required min="1886" />
           <Field label={t('vehicle.trim', { optional: t('common.optional') })} name="vehicle-trim" value={form.trim} onChange={set('trim')} placeholder={t('vehicle.trimPlaceholder')} />
           <Field label={t('vehicle.currentMileage')} name="vehicle-mileage" type="number" value={form.mileage} onChange={set('mileage')} required min="0" />
+          <SelectField label={t('vehicle.fuelType')} name="vehicle-fuel-type" value={form.fuelType} onChange={set('fuelType')} options={[{ value: 'gasoline', label: t('vehicle.fuelTypes.gasoline') }, { value: 'diesel', label: t('vehicle.fuelTypes.diesel') }, { value: 'lpg', label: t('vehicle.fuelTypes.lpg') }]} />
           <SelectField label={t('vehicle.currency')} name="vehicle-currency" value={form.currency} onChange={set('currency')} hint={t('vehicle.currencyHint')} options={[{ value: 'PLN', label: t('vehicle.currencyOptions.pln') }, { value: 'EUR', label: t('vehicle.currencyOptions.eur') }, { value: 'USD', label: t('vehicle.currencyOptions.usd') }, { value: 'GBP', label: t('vehicle.currencyOptions.gbp') }]} />
           <Field label={t('vehicle.licensePlate')} name="vehicle-plate" value={form.plate} onChange={set('plate')} placeholder={t('vehicle.licensePlatePlaceholder')} />
           <Field label={t('vehicle.vin')} name="vehicle-vin" value={form.vin} onChange={set('vin')} placeholder={t('vehicle.vinPlaceholder')} />

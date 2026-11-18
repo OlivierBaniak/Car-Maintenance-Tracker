@@ -517,7 +517,7 @@ components:
           type: string
     Vehicle:
       type: object
-      required: [id, make, model, year, currentMileage, currency, distanceUnit]
+      required: [id, make, model, year, currentMileage, fuelType, currency, distanceUnit]
       properties:
         id: { type: integer }
         make: { type: string }
@@ -528,13 +528,14 @@ components:
         vin: { type: ["string", "null"] }
         purchaseDate: { type: ["string", "null"], format: date }
         currentMileage: { type: integer, minimum: 0 }
+        fuelType: { type: string, enum: [gasoline, diesel, lpg] }
         currency: { type: string, minLength: 1 }
         distanceUnit: { type: string, enum: [km] }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
     VehicleInput:
       type: object
-      required: [make, model, year, currentMileage, currency]
+      required: [make, model, year, currentMileage, fuelType, currency]
       properties:
         make: { type: string, minLength: 1 }
         model: { type: string, minLength: 1 }
@@ -544,6 +545,7 @@ components:
         vin: { type: ["string", "null"] }
         purchaseDate: { type: ["string", "null"], format: date }
         currentMileage: { type: integer, minimum: 0 }
+        fuelType: { type: string, enum: [gasoline, diesel, lpg], default: gasoline }
         currency: { type: string, minLength: 1 }
         distanceUnit: { type: string, enum: [km], default: km }
     MaintenanceRecord:
