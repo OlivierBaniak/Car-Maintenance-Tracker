@@ -230,68 +230,68 @@
   --elevate-1: rgba(255, 255, 255, 0.04);
   --elevate-2: rgba(255, 255, 255, 0.09);
 
-  --background: 211 36% 12%;
+  --background: 211 38% 9%;
 
-  --foreground: 42 38% 95%;
+  --foreground: 42 32% 96%;
 
-  --border: 211 25% 27%;
+  --border: 211 22% 40%;
 
-  --card: 211 31% 17%;
+  --card: 211 31% 15%;
 
-  --card-foreground: 42 38% 95%;
+  --card-foreground: 42 32% 96%;
 
-  --card-border: 211 25% 27%;
+  --card-border: 211 22% 46%;
 
-  --sidebar: 211 39% 10%;
+  --sidebar: 211 40% 7%;
 
-  --sidebar-foreground: 42 29% 88%;
+  --sidebar-foreground: 42 29% 92%;
 
-  --sidebar-border: 211 25% 23%;
+  --sidebar-border: 211 22% 39%;
 
-  --sidebar-primary: 44 87% 62%;
+  --sidebar-primary: 44 90% 65%;
 
-  --sidebar-primary-foreground: 211 36% 16%;
+  --sidebar-primary-foreground: 211 38% 10%;
 
-  --sidebar-accent: 211 28% 19%;
+  --sidebar-accent: 211 28% 21%;
 
-  --sidebar-accent-foreground: 43 47% 90%;
+  --sidebar-accent-foreground: 42 34% 95%;
 
-  --sidebar-ring: 44 87% 62%;
+  --sidebar-ring: 44 90% 68%;
 
-  --popover: 211 31% 17%;
+  --popover: 211 31% 16%;
 
-  --popover-foreground: 42 38% 95%;
+  --popover-foreground: 42 32% 96%;
 
-  --popover-border: 211 25% 27%;
+  --popover-border: 211 22% 46%;
 
-  --primary: 44 87% 62%;
+  --primary: 44 90% 65%;
 
-  --primary-foreground: 211 36% 16%;
+  --primary-foreground: 211 38% 10%;
 
-  --secondary: 211 28% 23%;
+  --secondary: 211 28% 24%;
 
-  --secondary-foreground: 42 38% 95%;
+  --secondary-foreground: 42 32% 96%;
 
-  --muted: 211 28% 21%;
+  --muted: 211 27% 22%;
 
-  --muted-foreground: 211 12% 67%;
+  --muted-foreground: 211 12% 78%;
 
-  --accent: 44 87% 62%;
+  --accent: 44 90% 65%;
 
-  --accent-foreground: 211 36% 16%;
+  --accent-foreground: 211 38% 10%;
 
-  --destructive: 4 66% 56%;
+  --destructive: 4 68% 62%;
 
-  --destructive-foreground: 42 38% 98%;
+  --destructive-foreground: 211 38% 9%;
 
   /* Used as the border around inputs. Dark mode: Should be a border that is light enough to have high contrast when rendered on a --card background. More contrast than standard --border */
-  --input: 211 25% 34%;
-  --ring: 44 87% 62%;
-  --chart-1: 44 87% 62%;
-  --chart-2: 162 35% 52%;
-  --chart-3: 11 64% 65%;
-  --chart-4: 202 42% 62%;
-  --chart-5: 211 12% 72%;
+  --input: 211 22% 44%;
+  --ring: 44 90% 68%;
+  --chart-1: 44 90% 68%;
+  --chart-2: 162 42% 60%;
+  --chart-3: 11 75% 68%;
+  --chart-4: 202 55% 70%;
+  --chart-5: 211 15% 78%;
 
   --shadow-2xs: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0);
   --shadow-xs: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0);
@@ -320,6 +320,11 @@
 
   body {
     @apply font-sans antialiased bg-background text-foreground;
+  }
+
+  .dark ::placeholder {
+    color: hsl(var(--muted-foreground));
+    opacity: 1;
   }
 }
 
