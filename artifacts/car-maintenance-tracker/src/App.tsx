@@ -1,6 +1,9 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
-import { Link, Route, Router as WouterRouter, Switch, useLocation } from 'wouter';
+import { ClerkProvider, SignIn, SignUp, useAuth, useClerk, useUser } from '@clerk/react';
+import { publishableKeyFromHost } from '@clerk/react/internal';
+import { shadcn } from '@clerk/themes';
+import { Link, Redirect, Route, Router as WouterRouter, Switch, useLocation } from 'wouter';
 import {
   Bar,
   BarChart,
@@ -13,7 +16,7 @@ import {
 import {
   Activity, Bell, CalendarDays, CarFront, ChevronRight, CircleDollarSign, Download, Droplets,
   Gauge, LayoutDashboard, Menu, Moon, Pencil, Plus, Printer, Receipt, Search, Settings2, Sun, Trash2, TrendingUp,
-  Wrench, X, Fuel,
+  Wrench, X, Fuel, LogOut,
 } from 'lucide-react';
 import {
   getGetActivityQueryKey, getGetDashboardQueryKey, getGetFuelStatisticsQueryKey, getGetMaintenanceStatisticsQueryKey, getGetVehicleQueryKey,
@@ -28,6 +31,7 @@ import {
 import type { FuelEntry, FuelStatistics, MaintenancePart, MaintenanceRecord, MaintenanceStatistics, OtherCost, Reminder, Vehicle } from '@workspace/api-client-react';
 import NotFound from '@/pages/not-found';
 import ExportPage from '@/pages/data-export';
+import { AuthLandingPage } from '@/pages/auth-landing';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -40,6 +44,12 @@ const cx = (...values: Array<string | false | null | undefined>) => values.filte
 const activeVehicleStorageKey = 'car-log-vehicle-id';
 const legacyPartsName = '__legacy_parts_total__';
 const otherCostCategoryKeys = ['insurance', 'parking', 'tolls', 'registration', 'cleaning', 'other'] as const;
+const clerkPubKey = publishableKeyFromHost(
+  window.location.hostname,
+  import.meta.env.VITE_CLERK_PUBLISHABLE_KEY,
+);
+const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
+const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
 
 type PartDraft = {
   name: string;
@@ -168,6 +178,24 @@ function ThemeSwitcher() {
   ><Icon size={16} /></button>;
 }
 
+function AccountControls() {
+  const { t } = useI18n();
+  const { user } = useUser();
+  const { signOut } = useClerk();
+  const email = user?.primaryEmailAddress?.emailAddress;
+  return <div className="flex items-center gap-2">
+    {email && <span className="hidden max-w-[190px] truncate text-xs text-[hsl(var(--muted-foreground))] xl:block" title={email}>{email}</span>}
+    <button
+      type="button"
+      aria-label={t('auth.signOut')}
+      title={t('auth.signOut')}
+      onClick={() => void signOut({ redirectUrl: basePath || '/' })}
+      data-testid="button-sign-out"
+      className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[hsl(var(--border))] bg-[hsl(var(--card))] text-[hsl(var(--foreground))] transition hover:bg-[hsl(var(--muted))]"
+    ><LogOut size={16} /></button>
+  </div>;
+}
+
 function Shell({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -242,6 +270,7 @@ function Shell({ children }: { children: React.ReactNode }) {
           <ThemeSwitcher />
           <div className="hidden items-center gap-2 rounded-full border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 py-2 text-xs text-[hsl(var(--muted-foreground))] md:flex"><CalendarDays size={14} /> {formatDate(new Date().toISOString(), { weekday: 'short', day: 'numeric', month: 'short' })}</div>
           <Link href="/vehicle" className="grid h-9 w-9 place-items-center rounded-full bg-[hsl(var(--primary))] text-xs font-bold text-[hsl(var(--accent))]" data-testid="link-header-settings">MC</Link>
+          <AccountControls />
         </div>
       </header>
       <div className="mx-auto max-w-[1440px] px-5 py-8 md:px-10 md:py-10">
@@ -979,12 +1008,172 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
   return <div className="fixed inset-0 z-50 grid place-items-center bg-[hsl(var(--primary))]/45 p-4 backdrop-blur-sm"><div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-[hsl(var(--card-border))] bg-[hsl(var(--card))] p-6 shadow-2xl md:p-8"><div className="mb-6 flex items-start justify-between"><div><p className="mono text-[10px] uppercase tracking-[.18em] text-[hsl(var(--muted-foreground))]">{t('modal.logbook')}</p><h2 className="mt-1 font-[var(--app-font-serif)] text-2xl font-semibold tracking-[-.03em]">{title}</h2></div><button aria-label={t('modal.close')} onClick={onClose} className="rounded-lg p-2 text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))]" data-testid="button-close-modal"><X size={18} /></button></div>{children}</div></div>;
 }
 
-function Router() {
-  return <ErrorBoundary resetKey={location.pathname}><Shell><Switch><Route path="/" component={Overview} /><Route path="/maintenance" component={MaintenancePage} /><Route path="/fuel" component={FuelPage} /><Route path="/other-costs" component={OtherCostsPage} /><Route path="/export" component={ExportPage} /><Route path="/reminders" component={RemindersPage} /><Route path="/vehicle" component={VehiclePage} /><Route component={NotFound} /></Switch></Shell></ErrorBoundary>;
+function AuthLoading() {
+  const { t } = useI18n();
+  return <main className="grid min-h-[100dvh] place-items-center bg-[hsl(var(--background))] px-5 text-sm text-[hsl(var(--muted-foreground))]" aria-busy="true" data-testid="status-auth-loading">{t('auth.loading')}</main>;
+}
+
+function SignInPage() {
+  return <main className="texture grid min-h-[100dvh] place-items-center bg-[hsl(var(--background))] px-4 py-10">
+    <SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} />
+  </main>;
+}
+
+function SignUpPage() {
+  return <main className="texture grid min-h-[100dvh] place-items-center bg-[hsl(var(--background))] px-4 py-10">
+    <SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`} />
+  </main>;
+}
+
+function HomeRedirect() {
+  const { isLoaded, isSignedIn } = useAuth();
+  if (!isLoaded) return <AuthLoading />;
+  if (isSignedIn) return <Redirect to="/user-portal" />;
+  return <AuthLandingPage />;
+}
+
+function TrackerRouter() {
+  const { isLoaded, isSignedIn } = useAuth();
+  if (!isLoaded) return <AuthLoading />;
+  if (!isSignedIn) return <Redirect to="/" />;
+  return <ErrorBoundary resetKey={location.pathname}><Shell><Switch>
+    <Route path="/user-portal" component={Overview} />
+    <Route path="/maintenance" component={MaintenancePage} />
+    <Route path="/fuel" component={FuelPage} />
+    <Route path="/other-costs" component={OtherCostsPage} />
+    <Route path="/export" component={ExportPage} />
+    <Route path="/reminders" component={RemindersPage} />
+    <Route path="/vehicle" component={VehiclePage} />
+    <Route component={NotFound} />
+  </Switch></Shell></ErrorBoundary>;
+}
+
+function ClerkQueryClientCacheInvalidator() {
+  const { addListener } = useClerk();
+  const qc = useQueryClient();
+  const previousUserId = useRef<string | null | undefined>(undefined);
+
+  useEffect(() => {
+    const unsubscribe = addListener(({ user }) => {
+      const userId = user?.id ?? null;
+      if (previousUserId.current !== undefined && previousUserId.current !== userId) {
+        qc.clear();
+      }
+      previousUserId.current = userId;
+    });
+    return unsubscribe;
+  }, [addListener, qc]);
+
+  return null;
+}
+
+function ClerkProviderWithRoutes() {
+  const [, setLocation] = useLocation();
+  const { t } = useI18n();
+
+  if (!clerkPubKey) {
+    throw new Error('Missing VITE_CLERK_PUBLISHABLE_KEY in the app environment.');
+  }
+
+  const appearance = {
+    theme: shadcn,
+    cssLayerName: 'clerk',
+    options: {
+      logoPlacement: 'inside' as const,
+      logoLinkUrl: basePath || '/',
+      logoImageUrl: `${window.location.origin}${basePath}/logo.svg`,
+    },
+    variables: {
+      colorPrimary: 'hsl(var(--primary))',
+      colorForeground: 'hsl(var(--foreground))',
+      colorMutedForeground: 'hsl(var(--muted-foreground))',
+      colorDanger: 'hsl(var(--destructive))',
+      colorBackground: 'hsl(var(--card))',
+      colorInput: 'hsl(var(--background))',
+      colorInputForeground: 'hsl(var(--foreground))',
+      colorNeutral: 'hsl(var(--foreground))',
+      fontFamily: 'Plus Jakarta Sans, sans-serif',
+      borderRadius: '0.9rem',
+    },
+    elements: {
+      rootBox: 'w-full flex justify-center',
+      cardBox: 'bg-card rounded-2xl w-[440px] max-w-full overflow-hidden border border-card-border',
+      card: '!shadow-none !border-0 !bg-transparent !rounded-none',
+      footer: '!shadow-none !border-0 !bg-transparent !rounded-none',
+      headerTitle: 'text-foreground',
+      headerSubtitle: 'text-muted-foreground',
+      socialButtonsBlockButtonText: 'text-foreground',
+      formFieldLabel: 'text-foreground',
+      footerActionLink: 'text-foreground font-semibold',
+      footerActionText: 'text-muted-foreground',
+      dividerText: 'text-muted-foreground',
+      identityPreviewEditButton: 'text-primary',
+      formFieldSuccessText: 'text-foreground',
+      alertText: 'text-foreground',
+      logoBox: 'mb-2',
+      logoImage: 'max-h-10',
+      socialButtonsBlockButton: 'bg-card border border-border text-foreground hover:bg-muted',
+      formButtonPrimary: 'bg-primary text-primary-foreground hover:opacity-90',
+      formFieldInput: 'bg-background text-foreground border-input',
+      footerAction: 'border-border',
+      dividerLine: 'bg-border',
+      alert: 'bg-muted border-border',
+      otpCodeFieldInput: 'bg-background text-foreground border-input',
+      formFieldRow: 'text-foreground',
+      main: 'text-foreground',
+    },
+  };
+  const stripBase = (path: string) =>
+    basePath && path.startsWith(basePath) ? path.slice(basePath.length) || '/' : path;
+
+  return <ClerkProvider
+    publishableKey={clerkPubKey}
+    proxyUrl={clerkProxyUrl}
+    appearance={appearance}
+    signInUrl={`${basePath}/sign-in`}
+    signUpUrl={`${basePath}/sign-up`}
+    localization={{
+      signIn: {
+        start: {
+          title: t('auth.signInHeading'),
+          subtitle: t('auth.signInSubtitle'),
+        },
+      },
+      signUp: {
+        start: {
+          title: t('auth.signUpHeading'),
+          subtitle: t('auth.signUpSubtitle'),
+        },
+      },
+    }}
+    routerPush={to => setLocation(stripBase(to))}
+    routerReplace={to => setLocation(stripBase(to), { replace: true })}
+  >
+    <ClerkQueryClientCacheInvalidator />
+    <Switch>
+      <Route path="/sign-in/*?" component={SignInPage} />
+      <Route path="/sign-up/*?" component={SignUpPage} />
+      <Route path="/" component={HomeRedirect} />
+      <Route component={TrackerRouter} />
+    </Switch>
+  </ClerkProvider>;
 }
 
 function App() {
-  return <QueryClientProvider client={queryClient}><VehicleSelectionProvider><ThemeProvider><I18nProvider><TooltipProvider><WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}><Router /></WouterRouter><Toaster /></TooltipProvider></I18nProvider></ThemeProvider></VehicleSelectionProvider></QueryClientProvider>;
+  return <QueryClientProvider client={queryClient}>
+    <VehicleSelectionProvider>
+      <ThemeProvider>
+        <I18nProvider>
+          <TooltipProvider>
+            <WouterRouter base={basePath}>
+              <ClerkProviderWithRoutes />
+            </WouterRouter>
+            <Toaster />
+          </TooltipProvider>
+        </I18nProvider>
+      </ThemeProvider>
+    </VehicleSelectionProvider>
+  </QueryClientProvider>;
 }
 
 export default App;

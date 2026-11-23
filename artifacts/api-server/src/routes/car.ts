@@ -1,6 +1,7 @@
-import { Router, type IRouter, type Request } from "express";
-import { and, asc, desc, eq, ilike, inArray, or } from "drizzle-orm";
+import { Router, type IRouter, type Request, type Response } from "express";
+import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
+import { requireAuth } from "../middlewares/authMiddleware";
 import {
   fuelEntriesTable,
   maintenanceRecordsTable,
@@ -62,12 +63,55 @@ import {
 } from "@workspace/api-zod";
 
 const router: IRouter = Router();
-const DEFAULT_VEHICLE_ID = 1;
 
 function getActiveVehicleId(req: Request): number {
-  const value = Number(req.header("x-vehicle-id"));
-  return Number.isInteger(value) && value > 0 ? value : DEFAULT_VEHICLE_ID;
+  return req.activeVehicleId ?? 0;
 }
+
+function requireActiveVehicle(req: Request, res: Response): number | null {
+  const vehicleId = getActiveVehicleId(req);
+  if (vehicleId > 0) return vehicleId;
+  res.status(409).json({ error: "Add a vehicle before creating car records" });
+  return null;
+}
+
+router.use(requireAuth);
+router.use(async (req, _res, next): Promise<void> => {
+  const userId = req.userId;
+  if (!userId) {
+    next(new Error("Authenticated user is missing"));
+    return;
+  }
+
+  const [legacyVehicle] = await db
+    .select({ id: vehiclesTable.id })
+    .from(vehiclesTable)
+    .where(isNull(vehiclesTable.ownerUserId))
+    .limit(1);
+  if (legacyVehicle) {
+    await db.transaction(async (tx) => {
+      await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(hashtext('car-maintenance-tracker-legacy-owner'))`,
+      );
+      await tx
+        .update(vehiclesTable)
+        .set({ ownerUserId: userId })
+        .where(isNull(vehiclesTable.ownerUserId));
+    });
+  }
+
+  const ownedVehicles = await db
+    .select({ id: vehiclesTable.id })
+    .from(vehiclesTable)
+    .where(eq(vehiclesTable.ownerUserId, userId))
+    .orderBy(asc(vehiclesTable.id));
+  const requestedVehicleId = Number(req.header("x-vehicle-id"));
+  const selectedVehicle = ownedVehicles.find(
+    (vehicle) => vehicle.id === requestedVehicleId,
+  );
+  req.activeVehicleId = selectedVehicle?.id ?? ownedVehicles[0]?.id ?? 0;
+  next();
+});
 
 function dateString(value: string | Date | null | undefined): string | null {
   if (value == null) return null;
@@ -100,17 +144,22 @@ function reminderStatus(
   return isDue ? "due" : "upcoming";
 }
 
-async function getVehicle(vehicleId = DEFAULT_VEHICLE_ID) {
+async function getVehicle(vehicleId: number, ownerUserId: string) {
   const [vehicle] = await db
     .select()
     .from(vehiclesTable)
-    .where(eq(vehiclesTable.id, vehicleId))
+    .where(
+      and(
+        eq(vehiclesTable.id, vehicleId),
+        eq(vehiclesTable.ownerUserId, ownerUserId),
+      ),
+    )
     .limit(1);
   return vehicle;
 }
 
-async function getCurrency(vehicleId: number): Promise<string> {
-  const vehicle = await getVehicle(vehicleId);
+async function getCurrency(vehicleId: number, ownerUserId: string): Promise<string> {
+  const vehicle = await getVehicle(vehicleId, ownerUserId);
   return vehicle?.currency ?? "PLN";
 }
 
@@ -193,7 +242,7 @@ function toMaintenancePeriodSummaries(periods: Map<string, MaintenancePeriodTota
 }
 
 router.get("/vehicle", async (req, res): Promise<void> => {
-  const vehicle = await getVehicle(getActiveVehicleId(req));
+  const vehicle = await getVehicle(getActiveVehicleId(req), req.userId!);
   if (!vehicle) {
     res.status(404).json({ error: "Vehicle not found" });
     return;
@@ -209,19 +258,28 @@ router.put("/vehicle", async (req, res): Promise<void> => {
   }
   const data = {
     ...parsed.data,
+    ownerUserId: req.userId!,
     purchaseDate: dateString(parsed.data.purchaseDate),
     distanceUnit: "km",
   } as const;
   const vehicleId = getActiveVehicleId(req);
-  const current = await getVehicle(vehicleId);
+  const current = vehicleId ? await getVehicle(vehicleId, req.userId!) : undefined;
   const [vehicle] = current
-    ? await db.update(vehiclesTable).set(data).where(eq(vehiclesTable.id, vehicleId)).returning()
-    : await db.insert(vehiclesTable).values({ ...data, id: vehicleId }).returning();
+    ? await db
+        .update(vehiclesTable)
+        .set(data)
+        .where(and(eq(vehiclesTable.id, vehicleId), eq(vehiclesTable.ownerUserId, req.userId!)))
+        .returning()
+    : await db.insert(vehiclesTable).values(data).returning();
   res.json(UpsertVehicleResponse.parse(vehicle));
 });
 
-router.get("/vehicles", async (_req, res): Promise<void> => {
-  const vehicles = await db.select().from(vehiclesTable).orderBy(asc(vehiclesTable.id));
+router.get("/vehicles", async (req, res): Promise<void> => {
+  const vehicles = await db
+    .select()
+    .from(vehiclesTable)
+    .where(eq(vehiclesTable.ownerUserId, req.userId!))
+    .orderBy(asc(vehiclesTable.id));
   res.json(ListVehiclesResponse.parse(vehicles));
 });
 
@@ -233,6 +291,7 @@ router.post("/vehicles", async (req, res): Promise<void> => {
   }
   const [vehicle] = await db.insert(vehiclesTable).values({
     ...parsed.data,
+    ownerUserId: req.userId!,
     purchaseDate: dateString(parsed.data.purchaseDate),
     distanceUnit: "km",
   }).returning();
@@ -251,7 +310,15 @@ router.post("/export-data", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Vehicle IDs must not contain duplicates" });
     return;
   }
-  const vehicles = await db.select().from(vehiclesTable).where(inArray(vehiclesTable.id, vehicleIds));
+  const vehicles = await db
+    .select()
+    .from(vehiclesTable)
+    .where(
+      and(
+        inArray(vehiclesTable.id, vehicleIds),
+        eq(vehiclesTable.ownerUserId, req.userId!),
+      ),
+    );
   if (vehicles.length !== vehicleIds.length) {
     res.status(404).json({ error: "One or more selected vehicles were not found" });
     return;
@@ -302,7 +369,7 @@ router.post("/export-data", async (req, res): Promise<void> => {
 
 router.get("/dashboard", async (req, res): Promise<void> => {
   const vehicleId = getActiveVehicleId(req);
-  const vehicle = await getVehicle(vehicleId);
+  const vehicle = await getVehicle(vehicleId, req.userId!);
   const maintenance = await db
     .select()
     .from(maintenanceRecordsTable)
@@ -371,7 +438,7 @@ router.get("/activity", async (req, res): Promise<void> => {
     .where(eq(otherCostsTable.vehicleId, vehicleId))
     .orderBy(desc(otherCostsTable.date))
     .limit(parsed.data.limit);
-  const currency = await getCurrency(vehicleId);
+  const currency = await getCurrency(vehicleId, req.userId!);
   const activity = [
     ...maintenance.map((row) => ({
       id: `maintenance-${row.id}`,
@@ -469,7 +536,8 @@ router.get("/maintenance-records", async (req, res): Promise<void> => {
 });
 
 router.post("/maintenance-records", async (req, res): Promise<void> => {
-  const vehicleId = getActiveVehicleId(req);
+  const vehicleId = requireActiveVehicle(req, res);
+  if (vehicleId === null) return;
   const parsed = CreateMaintenanceRecordBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -494,7 +562,7 @@ router.post("/maintenance-records", async (req, res): Promise<void> => {
       partsDetails,
       otherCost: parsed.data.otherCost,
       totalCost: Number((parsed.data.laborCost + partsCost + parsed.data.otherCost).toFixed(2)),
-      currency: await getCurrency(vehicleId),
+      currency: await getCurrency(vehicleId, req.userId!),
       isDiy: parsed.data.isDiy ? 1 : 0,
       receiptUrl: parsed.data.receiptUrl ?? null,
     })
@@ -622,7 +690,8 @@ router.get("/fuel-statistics", async (req, res): Promise<void> => {
 });
 
 router.post("/fuel-entries", async (req, res): Promise<void> => {
-  const vehicleId = getActiveVehicleId(req);
+  const vehicleId = requireActiveVehicle(req, res);
+  if (vehicleId === null) return;
   const parsed = CreateFuelEntryBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -637,7 +706,7 @@ router.post("/fuel-entries", async (req, res): Promise<void> => {
       liters: parsed.data.liters,
       pricePerLiter: parsed.data.pricePerLiter,
       totalCost: Number((parsed.data.liters * parsed.data.pricePerLiter).toFixed(2)),
-      currency: await getCurrency(vehicleId),
+      currency: await getCurrency(vehicleId, req.userId!),
       station: parsed.data.station ?? null,
       notes: parsed.data.notes ?? null,
       isFullTank: parsed.data.isFullTank ? 1 : 0,
@@ -747,7 +816,8 @@ router.get("/other-costs", async (req, res): Promise<void> => {
 });
 
 router.post("/other-costs", async (req, res): Promise<void> => {
-  const vehicleId = getActiveVehicleId(req);
+  const vehicleId = requireActiveVehicle(req, res);
+  if (vehicleId === null) return;
   const parsed = CreateOtherCostBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -761,7 +831,7 @@ router.post("/other-costs", async (req, res): Promise<void> => {
       title: parsed.data.title,
       category: parsed.data.category,
       amount: parsed.data.amount,
-      currency: await getCurrency(vehicleId),
+      currency: await getCurrency(vehicleId, req.userId!),
       vendor: parsed.data.vendor ?? null,
       notes: parsed.data.notes ?? null,
     })
@@ -806,7 +876,7 @@ router.patch("/other-costs/:id", async (req, res): Promise<void> => {
       title: parsed.data.title,
       category: parsed.data.category,
       amount: parsed.data.amount,
-      currency: await getCurrency(vehicleId),
+      currency: await getCurrency(vehicleId, req.userId!),
       vendor: parsed.data.vendor ?? null,
       notes: parsed.data.notes ?? null,
     })
@@ -839,7 +909,7 @@ router.delete("/other-costs/:id", async (req, res): Promise<void> => {
 
 router.get("/reminders", async (req, res): Promise<void> => {
   const vehicleId = getActiveVehicleId(req);
-  const vehicle = await getVehicle(vehicleId);
+  const vehicle = await getVehicle(vehicleId, req.userId!);
   const rows = await db
     .select()
     .from(remindersTable)
@@ -849,7 +919,8 @@ router.get("/reminders", async (req, res): Promise<void> => {
 });
 
 router.post("/reminders", async (req, res): Promise<void> => {
-  const vehicleId = getActiveVehicleId(req);
+  const vehicleId = requireActiveVehicle(req, res);
+  if (vehicleId === null) return;
   const parsed = CreateReminderBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -867,7 +938,7 @@ router.post("/reminders", async (req, res): Promise<void> => {
       nextDueDate: dateString(parsed.data.nextDueDate),
     })
     .returning();
-  const vehicle = await getVehicle(vehicleId);
+  const vehicle = await getVehicle(vehicleId, req.userId!);
   res.status(201).json(CreateReminderResponse.parse(reminderResponse(reminder, vehicle?.currentMileage ?? 0)));
 });
 
@@ -899,7 +970,7 @@ router.patch("/reminders/:id", async (req, res): Promise<void> => {
     res.status(404).json({ error: "Reminder not found" });
     return;
   }
-  const vehicle = await getVehicle(vehicleId);
+  const vehicle = await getVehicle(vehicleId, req.userId!);
   res.json(UpdateReminderResponse.parse(reminderResponse(reminder, vehicle?.currentMileage ?? 0)));
 });
 
