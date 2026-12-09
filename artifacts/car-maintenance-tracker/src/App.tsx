@@ -19,12 +19,13 @@ import {
   Wrench, X, Fuel, LogOut, History,
 } from 'lucide-react';
 import {
-  getGetActivityQueryKey, getGetDashboardQueryKey, getGetFuelStatisticsQueryKey, getGetMaintenanceStatisticsQueryKey, getGetTimelineQueryKey, getGetVehicleQueryKey,
+  getGetActivityQueryKey, getGetDashboardQueryKey, getGetFuelEntryQueryKey, getGetMaintenanceRecordQueryKey, getGetOtherCostQueryKey, getGetFuelStatisticsQueryKey, getGetMaintenanceStatisticsQueryKey, getGetTimelineQueryKey, getGetVehicleQueryKey,
   getListFuelEntriesQueryKey, getListMaintenanceRecordsQueryKey, getListOtherCostsQueryKey, getListRemindersQueryKey,
   getListVehiclesQueryKey,
   useCreateFuelEntry, useCreateMaintenanceRecord, useCreateOtherCost, useCreateReminder, useDeleteFuelEntry,
   useCreateVehicle,
   useDeleteMaintenanceRecord, useDeleteOtherCost, useDeleteReminder, useGetActivity, useGetDashboard, useGetTimeline, useGetVehicle,
+  useGetFuelEntry, useGetMaintenanceRecord, useGetOtherCost,
   useGetFuelStatistics, useGetMaintenanceStatistics, useListFuelEntries, useListMaintenanceRecords, useListOtherCosts, useListReminders, useListVehicles, useUpdateFuelEntry,
   useUpdateMaintenanceRecord, useUpdateOtherCost, useUpdateReminder, useUpsertVehicle,
 } from '@workspace/api-client-react';
@@ -318,10 +319,39 @@ function Overview() {
 }
 
 function TimelinePage() {
-  const { t, formatDate, formatNumber } = useI18n();
+  const { t, formatDate, formatNumber, formatDecimal, formatCurrency, locale } = useI18n();
   const timeline = useGetTimeline();
   const vehicle = useGetVehicle();
-  const entries = timeline.data ?? [];
+  const dashboard = useGetDashboard();
+  const [filter, setFilter] = useState<'all' | ActivityItem['type']>('all');
+  const [search, setSearch] = useState('');
+  const [addType, setAddType] = useState<'maintenance' | 'fuel' | 'other-cost' | null>(null);
+  const [createType, setCreateType] = useState<'maintenance' | 'fuel' | 'other-cost' | null>(null);
+  const entries = (timeline.data ?? []).slice().sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  const matching = entries.filter(entry => (filter === 'all' || entry.type === filter) && entry.title.toLocaleLowerCase(locale).includes(search.trim().toLocaleLowerCase(locale)));
+  const groups = new Map<string, ActivityItem[]>();
+  const mileageGaps = new Map<string, number>();
+  entries.forEach((entry, index) => {
+    const previous = entries[index + 1];
+    if (!previous || Number.isNaN(new Date(entry.date).getTime()) || Number.isNaN(new Date(previous.date).getTime())) return;
+    if (entry.mileage == null || previous.mileage == null || entry.mileage < previous.mileage) return;
+    mileageGaps.set(entry.id, entry.mileage - previous.mileage);
+  });
+  matching.forEach(entry => {
+    const date = new Date(entry.date);
+    const key = Number.isNaN(date.getTime()) ? 'unknown' : `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+    groups.set(key, [...(groups.get(key) ?? []), entry]);
+  });
+  const datedMileage = entries.filter(entry => !Number.isNaN(new Date(entry.date).getTime()) && entry.mileage != null && Number.isFinite(entry.mileage) && entry.mileage! >= 0);
+  const mileageValues = datedMileage.map(entry => entry.mileage!);
+  const span = mileageValues.length > 1 ? Math.max(...mileageValues) - Math.min(...mileageValues) : 0;
+  const currency = vehicle.data?.currency ?? entries[0]?.currency ?? 'PLN';
+  const costsPer100 = span > 0 ? ((dashboard.data?.totalCost ?? entries.reduce((sum, item) => sum + item.amount, 0)) / span) * 100 : null;
+  const monthLabel = (key: string) => {
+    if (key === 'unknown') return t('timeline.undated');
+    const [year, month] = key.split('-').map(Number);
+    return new Intl.DateTimeFormat(locale === 'pl' ? 'pl-PL' : 'en-GB', { month: 'long', year: 'numeric' }).format(new Date(year, month - 1, 1));
+  };
 
   if (timeline.isLoading) {
     return <div className="space-y-7"><Skeleton className="h-28 w-3/4" /><Skeleton className="h-20" /><Skeleton className="h-24" /><Skeleton className="h-24" /><Skeleton className="h-24" /></div>;
@@ -337,75 +367,130 @@ function TimelinePage() {
   }
 
   return <div className="space-y-7">
-    <PageHeading eyebrow={t('timeline.eyebrow')} title={t('timeline.title')} description={t('timeline.description')} />
-    <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[hsl(var(--card-border))] bg-[hsl(var(--card))] p-5">
-      <div className="flex items-center gap-3">
-        <span className="grid h-10 w-10 place-items-center rounded-xl bg-[hsl(var(--accent))]/30 text-[hsl(var(--primary))]"><Gauge size={18} /></span>
-        <div>
-          <p className="text-xs text-[hsl(var(--muted-foreground))]">{t('timeline.currentMileage')}</p>
-          <p className="mt-0.5 font-semibold" data-testid="text-timeline-current-mileage">
-            {vehicle.data ? `${formatNumber(vehicle.data.currentMileage)} ${t('common.km')}` : '—'}
-          </p>
+    <PageHeading eyebrow={t('timeline.eyebrow')} title={t('timeline.title')} description={t('timeline.description')} action={<div className="hidden sm:block"><Button onClick={() => setAddType('maintenance')} className="min-h-12 px-5" testId="button-add-timeline-entry"><Plus size={17} />{t('timeline.addEntry')}</Button></div>} />
+    <section className="grid gap-px overflow-hidden rounded-2xl border border-[hsl(var(--card-border))] bg-[hsl(var(--border))] sm:grid-cols-2 xl:grid-cols-4" aria-label={t('timeline.summary')}>
+      <div className="bg-[hsl(var(--card))] p-5 sm:p-6"><p className="text-xs text-[hsl(var(--muted-foreground))]">{t('timeline.totalLoggedCost')}</p><p className="mono mt-2 text-2xl font-semibold tracking-tight" data-testid="text-timeline-total-cost">{formatCurrency(dashboard.data?.totalCost ?? entries.reduce((sum, item) => sum + item.amount, 0), currency)}</p><p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">{t('timeline.entriesCount', { count: entries.length })}</p></div>
+      <div className="bg-[hsl(var(--card))] p-5 sm:p-6"><p className="text-xs text-[hsl(var(--muted-foreground))]">{t('timeline.averageConsumption')}</p><p className="mono mt-2 text-2xl font-semibold tracking-tight">{dashboard.data?.averageEconomy != null ? `${formatDecimal(dashboard.data.averageEconomy)} ${t('overview.lPer100Km')}` : <span className="text-[hsl(var(--muted-foreground))]">—</span>}</p><p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">{t('timeline.fromFuelRecords')}</p></div>
+      <div className="bg-[hsl(var(--card))] p-5 sm:p-6"><p className="text-xs text-[hsl(var(--muted-foreground))]">{t('timeline.costPer100')}</p><p className="mono mt-2 text-2xl font-semibold tracking-tight">{costsPer100 == null ? <span className="text-[hsl(var(--muted-foreground))]">—</span> : formatCurrency(costsPer100, currency)}</p><p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">{span > 0 ? t('timeline.basedOnDistance', { distance: formatNumber(span), unit: vehicle.data?.distanceUnit ?? t('common.km') }) : t('timeline.needsMileageSpan')}</p></div>
+      <div className="bg-[hsl(var(--card))] p-5 sm:p-6"><p className="text-xs text-[hsl(var(--muted-foreground))]">{t('timeline.currentMileage')}</p><p className="mono mt-2 text-2xl font-semibold tracking-tight" data-testid="text-timeline-current-mileage">{vehicle.data ? `${formatNumber(vehicle.data.currentMileage)} ${vehicle.data.distanceUnit}` : '—'}</p><p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]" data-testid="text-timeline-entry-count">{t('timeline.entriesCount', { count: entries.length })}</p></div>
+    </section>
+    <div className="rounded-2xl border border-[hsl(var(--card-border))] bg-[hsl(var(--card))] p-4 sm:p-5">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t('timeline.filterEntries')}>
+          {(['all', 'maintenance', 'fuel', 'other-cost'] as const).map(type => <button key={type} type="button" aria-pressed={filter === type} onClick={() => setFilter(type)} data-testid={`button-timeline-filter-${type}`} className={cx('min-h-11 rounded-full border px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]', filter === type ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]' : 'border-[hsl(var(--border))] bg-[hsl(var(--background))] text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]')}>{t(`timeline.filters.${type}`)}</button>)}
         </div>
+        <label className="relative block w-full lg:max-w-xs"><Search size={16} className="absolute left-3.5 top-3.5 text-[hsl(var(--muted-foreground))]" /><span className="sr-only">{t('timeline.searchPlaceholder')}</span><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder={t('timeline.searchPlaceholder')} data-testid="input-timeline-search" className="h-11 w-full rounded-xl border border-[hsl(var(--input))] bg-[hsl(var(--background))] pl-10 pr-4 text-sm outline-none transition focus:border-[hsl(var(--primary))] focus:ring-2 focus:ring-[hsl(var(--accent))]/30" /></label>
       </div>
-      <p className="mono text-xs text-[hsl(var(--muted-foreground))]" data-testid="text-timeline-entry-count">
-        {t('timeline.entriesCount', { count: entries.length })}
-      </p>
     </div>
-
     {entries.length === 0
-      ? <EmptyState icon={History} title={t('timeline.emptyTitle')} text={t('timeline.emptyText')} />
-      : <ol className="relative space-y-3 before:absolute before:bottom-5 before:left-[19px] before:top-5 before:w-px before:bg-[hsl(var(--border))]">
-        {entries.map((entry, index) => <TimelineEntry
-          key={entry.id}
-          entry={entry}
-          displayDate={formatDate(entry.date, { day: '2-digit', month: 'short', year: 'numeric' })}
-          formatNumber={formatNumber}
-          isLast={index === entries.length - 1}
-        />)}
-      </ol>}
+      ? <EmptyState icon={History} title={t('timeline.emptyTitle')} text={t('timeline.emptyText')} action={<Button onClick={() => setAddType('maintenance')}><Plus size={16} />{t('timeline.addEntry')}</Button>} />
+      : matching.length === 0
+        ? <div className="rounded-2xl border border-dashed border-[hsl(var(--border))] bg-[hsl(var(--card))]/60 px-6 py-12 text-center"><Search className="mx-auto mb-3 text-[hsl(var(--muted-foreground))]" size={22} /><h2 className="font-semibold">{t('timeline.noMatches')}</h2><p className="mt-1 text-sm text-[hsl(var(--muted-foreground))]">{t('timeline.noMatchesText')}</p></div>
+        : <div className="space-y-8">{Array.from(groups.entries()).map(([key, monthEntries]) => <section key={key} aria-label={monthLabel(key)}>
+          <div className="sticky top-0 z-10 -mx-1 mb-3 flex items-center justify-between rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))]/95 px-4 py-3 backdrop-blur">
+            <h2 className="font-[var(--app-font-serif)] text-lg font-semibold capitalize">{monthLabel(key)}</h2>
+            <p className="mono text-xs font-medium text-[hsl(var(--muted-foreground))]">{t('timeline.monthSubtotal')} <span className="ml-1 text-[hsl(var(--foreground))]">{formatCurrency(monthEntries.reduce((sum, item) => sum + item.amount, 0), monthEntries[0]?.currency ?? currency)}</span></p>
+          </div>
+          <div className="space-y-2">{monthEntries.map(entry => <TimelineEntry key={entry.id} entry={entry} displayDate={formatDate(entry.date, { day: 'numeric', month: 'long', year: 'numeric' })} formatNumber={formatNumber} gap={mileageGaps.get(entry.id) ?? null} />)}</div>
+        </section>)}</div>}
+    <Button onClick={() => setAddType('maintenance')} className="fixed bottom-5 right-5 z-30 min-h-12 rounded-full px-5 shadow-xl sm:hidden" testId="button-add-timeline-entry-mobile"><Plus size={17} />{t('timeline.addEntry')}</Button>
+    {addType && <div className="fixed inset-0 z-40 grid place-items-end bg-[hsl(var(--primary))]/35 p-3 backdrop-blur-[2px] sm:place-items-center sm:p-6" onMouseDown={event => { if (event.target === event.currentTarget) setAddType(null); }}>
+      <div role="dialog" aria-modal="true" aria-labelledby="timeline-add-title" className="w-full max-w-md rounded-3xl border border-[hsl(var(--card-border))] bg-[hsl(var(--card))] p-5 shadow-2xl sm:p-6">
+        <div className="flex items-start justify-between"><div><p className="mono text-[10px] uppercase tracking-[.16em] text-[hsl(var(--muted-foreground))]">{t('timeline.addEntry')}</p><h2 id="timeline-add-title" className="mt-1 font-[var(--app-font-serif)] text-2xl font-semibold">{t('timeline.chooseEntryType')}</h2></div><button type="button" onClick={() => setAddType(null)} aria-label={t('modal.close')} data-testid="button-close-timeline-add" className="grid h-11 w-11 place-items-center rounded-full text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))]"><X size={18} /></button></div>
+        <div className="mt-5 grid gap-2">{(['maintenance', 'fuel', 'other-cost'] as const).map(type => {
+          const Icon = type === 'maintenance' ? Wrench : type === 'fuel' ? Droplets : Receipt;
+          return <button key={type} type="button" onClick={() => { setAddType(null); setCreateType(type); }} data-testid={`button-add-timeline-${type}`} className="flex min-h-14 items-center gap-3 rounded-xl border border-[hsl(var(--border))] px-4 text-left transition hover:border-[hsl(var(--primary))] hover:bg-[hsl(var(--muted))]"><span className="grid h-9 w-9 place-items-center rounded-lg bg-[hsl(var(--accent))]/25 text-[hsl(var(--primary))]"><Icon size={17} /></span><span className="flex-1 text-sm font-semibold">{t(`timeline.filters.${type}`)}</span><ChevronRight size={16} className="text-[hsl(var(--muted-foreground))]" /></button>;
+        })}</div>
+        <div className="mt-5 flex justify-end"><Button kind="ghost" onClick={() => setAddType(null)}>{t('common.cancel')}</Button></div>
+      </div>
+    </div>}
+    {createType === 'maintenance' && <MaintenanceModal record={null} onClose={() => setCreateType(null)} />}
+    {createType === 'fuel' && <FuelModal entry={null} onClose={() => setCreateType(null)} />}
+    {createType === 'other-cost' && <OtherCostModal record={null} onClose={() => setCreateType(null)} />}
   </div>;
 }
 
-function TimelineEntry({ entry, displayDate, formatNumber, isLast }: {
+function TimelineEntry({ entry, displayDate, formatNumber, gap }: {
   entry: ActivityItem;
   displayDate: string;
   formatNumber: (value: number) => string;
-  isLast: boolean;
+  gap: number | null;
 }) {
-  const { t, formatCurrency } = useI18n();
+  const { t, formatCurrency, formatDecimal } = useI18n();
+  const qc = useQueryClient();
+  const [expanded, setExpanded] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const numericId = Number(entry.id.replace(/^\D+/, ''));
+  const detailEnabled = expanded || editing;
+  const maintenance = useGetMaintenanceRecord(numericId, { query: { enabled: entry.type === 'maintenance' && detailEnabled && numericId > 0, queryKey: getGetMaintenanceRecordQueryKey(numericId) } });
+  const fuel = useGetFuelEntry(numericId, { query: { enabled: entry.type === 'fuel' && detailEnabled && numericId > 0, queryKey: getGetFuelEntryQueryKey(numericId) } });
+  const otherCost = useGetOtherCost(numericId, { query: { enabled: entry.type === 'other-cost' && detailEnabled && numericId > 0, queryKey: getGetOtherCostQueryKey(numericId) } });
+  const delMaintenance = useDeleteMaintenanceRecord();
+  const delFuel = useDeleteFuelEntry();
+  const delOtherCost = useDeleteOtherCost();
   const Icon = entry.type === 'fuel' ? Droplets : entry.type === 'maintenance' ? Wrench : Receipt;
   const label = entry.type === 'fuel'
     ? t('timeline.fuel')
     : entry.type === 'maintenance'
       ? t('timeline.maintenance')
       : t('timeline.otherCost');
-  return <li className="relative flex gap-4" data-testid={`timeline-entry-${entry.id}`}>
-    <span className={cx(
-      'relative z-[1] mt-5 grid h-10 w-10 shrink-0 place-items-center rounded-full border-4 border-[hsl(var(--background))]',
-      entry.type === 'fuel' ? 'bg-[hsl(var(--chart-3))]/15 text-[hsl(var(--chart-3))]' : 'bg-[hsl(var(--accent))]/30 text-[hsl(var(--primary))]',
-    )}><Icon size={15} /></span>
-    <article className={cx(
-      'min-w-0 flex-1 rounded-2xl border border-[hsl(var(--card-border))] bg-[hsl(var(--card))] p-4 sm:p-5',
-      isLast && 'mb-0',
-    )}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="mono text-[10px] uppercase tracking-[.14em] text-[hsl(var(--muted-foreground))]">{displayDate} · {label}</p>
-          <h2 className="mt-1 break-words font-semibold" data-testid={`text-timeline-title-${entry.id}`}>
-            {entry.type === 'maintenance' ? translateMaintenanceEntryText(entry.title, t) : entry.title}
-          </h2>
+  const detail = entry.type === 'maintenance' ? maintenance.data : entry.type === 'fuel' ? fuel.data : otherCost.data;
+  const loadingDetail = detailEnabled && (entry.type === 'maintenance' ? maintenance.isLoading : entry.type === 'fuel' ? fuel.isLoading : otherCost.isLoading);
+  const deleteEntry = () => {
+    const confirmKey = entry.type === 'maintenance' ? 'maintenance.deleteConfirm' : entry.type === 'fuel' ? 'fuel.deleteConfirm' : 'otherCosts.deleteConfirm';
+    if (!window.confirm(t(confirmKey))) return;
+    const invalidate = () => {
+      void qc.invalidateQueries({ queryKey: getGetTimelineQueryKey() });
+      void qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() });
+      void qc.invalidateQueries({ queryKey: getGetActivityQueryKey() });
+      if (entry.type === 'maintenance') {
+        void qc.invalidateQueries({ queryKey: getListMaintenanceRecordsQueryKey() });
+        void qc.invalidateQueries({ queryKey: getGetMaintenanceStatisticsQueryKey() });
+      } else if (entry.type === 'fuel') {
+        void qc.invalidateQueries({ queryKey: getListFuelEntriesQueryKey() });
+        void qc.invalidateQueries({ queryKey: getGetFuelStatisticsQueryKey() });
+      } else {
+        void qc.invalidateQueries({ queryKey: getListOtherCostsQueryKey() });
+      }
+    };
+    if (entry.type === 'maintenance') delMaintenance.mutate({ id: numericId }, { onSuccess: invalidate });
+    if (entry.type === 'fuel') delFuel.mutate({ id: numericId }, { onSuccess: invalidate });
+    if (entry.type === 'other-cost') delOtherCost.mutate({ id: numericId }, { onSuccess: invalidate });
+  };
+  const startEdit = () => setEditing(true);
+  return <article className="group rounded-2xl border border-[hsl(var(--card-border))] bg-[hsl(var(--card))] transition-colors hover:border-[hsl(var(--border))]" data-testid={`timeline-entry-${entry.id}`}>
+    <div className="flex items-start gap-3 p-4 sm:gap-4 sm:p-5">
+      <span className={cx('grid h-11 w-11 shrink-0 place-items-center rounded-xl', entry.type === 'fuel' ? 'bg-[hsl(var(--chart-3))]/15 text-[hsl(var(--chart-3))]' : entry.type === 'maintenance' ? 'bg-[hsl(var(--accent))]/30 text-[hsl(var(--primary))]' : 'bg-[hsl(var(--secondary))] text-[hsl(var(--primary))]')}><Icon size={18} /></span>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1"><p className="text-xs text-[hsl(var(--muted-foreground))]">{displayDate}</p><span className={cx('rounded-full px-2 py-0.5 text-[10px] font-semibold', entry.type === 'fuel' ? 'bg-[hsl(var(--chart-3))]/10 text-[hsl(var(--chart-3))]' : entry.type === 'maintenance' ? 'bg-[hsl(var(--accent))]/25 text-[hsl(var(--primary))]' : 'bg-[hsl(var(--secondary))] text-[hsl(var(--secondary-foreground))]')}>{label}</span></div>
+        <h3 className="mt-1 break-words font-semibold" data-testid={`text-timeline-title-${entry.id}`}>{entry.type === 'maintenance' ? translateMaintenanceEntryText(entry.title, t) : entry.title}</h3>
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[hsl(var(--muted-foreground))]">
+          {entry.mileage != null && <span className="inline-flex items-center gap-1"><Gauge size={13} />{formatNumber(entry.mileage)} {t('common.km')}</span>}
+          {gap != null && <span className="border-l border-[hsl(var(--border))] pl-3">{t('timeline.distanceSincePrevious', { distance: formatNumber(gap), unit: t('common.km') })}</span>}
         </div>
-        <p className="mono shrink-0 text-sm font-semibold">{formatCurrency(entry.amount, entry.currency)}</p>
       </div>
-      <p className="mt-3 flex items-center gap-2 text-xs text-[hsl(var(--muted-foreground))]" data-testid={`text-timeline-mileage-${entry.id}`}>
-        <Gauge size={13} />
-        {entry.mileage == null
-          ? t('timeline.mileageNotRecorded')
-          : `${formatNumber(entry.mileage)} ${t('common.km')}`}
-      </p>
-    </article>
-  </li>;
+      <div className="shrink-0 text-right"><p className="mono text-lg font-semibold tracking-tight sm:text-xl">{formatCurrency(entry.amount, entry.currency)}</p><button type="button" onClick={() => setExpanded(value => !value)} aria-expanded={expanded} data-testid={`button-timeline-details-${entry.id}`} className="mt-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-xs font-medium text-[hsl(var(--primary))] hover:bg-[hsl(var(--muted))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]">{expanded ? t('timeline.hideDetails') : t('timeline.viewDetails')}<ChevronRight size={14} className={cx('transition-transform', expanded && 'rotate-90')} /></button></div>
+    </div>
+    {expanded && <div className="border-t border-[hsl(var(--border))] px-4 py-4 sm:px-5">
+      {loadingDetail ? <div className="space-y-2"><Skeleton className="h-4 w-2/3" /><Skeleton className="h-4 w-1/2" /></div> : !detail ? <p className="text-sm text-[hsl(var(--muted-foreground))]">{t('timeline.detailUnavailable')}</p> : <div className="grid gap-2 text-sm text-[hsl(var(--muted-foreground))]">
+        {entry.type === 'maintenance' && <>
+          {maintenance.data?.provider && <p><span className="font-medium text-[hsl(var(--foreground))]">{t('timeline.provider')}:</span> {maintenance.data.provider}</p>}
+          {maintenance.data?.description && <p>{translateMaintenanceEntryText(maintenance.data.description, t)}</p>}
+          {maintenance.data?.partsDetails?.filter(part => part.name || part.price).map((part, index) => <p key={`${part.name}-${index}`}><span className="font-medium text-[hsl(var(--foreground))]">{part.isUnitemized ? t('maintenance.previouslyRecordedParts') : part.name}</span> · {formatCurrency(part.price, entry.currency)}</p>)}
+          {maintenance.data?.receiptUrl && <a href={maintenance.data.receiptUrl} target="_blank" rel="noreferrer" className="inline-flex w-fit items-center gap-2 font-medium text-[hsl(var(--primary))] underline-offset-2 hover:underline"><Receipt size={14} />{t('timeline.openReceipt')}</a>}
+        </>}
+        {entry.type === 'fuel' && <>{fuel.data?.station && <p><span className="font-medium text-[hsl(var(--foreground))]">{t('timeline.station')}:</span> {fuel.data.station}</p>}{fuel.data?.notes && <p><span className="font-medium text-[hsl(var(--foreground))]">{t('timeline.notes')}:</span> {fuel.data.notes}</p>}{fuel.data?.calculatedEconomy != null && <p><span className="font-medium text-[hsl(var(--foreground))]">{t('timeline.consumption')}:</span> {formatDecimal(fuel.data.calculatedEconomy)} {t('overview.lPer100Km')}</p>}</>}
+        {entry.type === 'other-cost' && <>{otherCost.data?.vendor && <p><span className="font-medium text-[hsl(var(--foreground))]">{t('timeline.vendor')}:</span> {otherCost.data.vendor}</p>}{otherCost.data?.notes && <p><span className="font-medium text-[hsl(var(--foreground))]">{t('timeline.notes')}:</span> {otherCost.data.notes}</p>}</>}
+      </div>}
+      <div className="mt-4 flex justify-end gap-2 border-t border-[hsl(var(--border))] pt-3">
+        <Button kind="ghost" className="min-h-11" onClick={startEdit} disabled={!detail || loadingDetail} testId={`button-timeline-edit-${entry.id}`}><Pencil size={15} />{t('common.edit')}</Button>
+        <Button kind="danger" className="min-h-11" onClick={deleteEntry} disabled={delMaintenance.isPending || delFuel.isPending || delOtherCost.isPending} testId={`button-timeline-delete-${entry.id}`}><Trash2 size={15} />{t('common.delete')}</Button>
+      </div>
+    </div>}
+    {editing && entry.type === 'maintenance' && maintenance.data && <MaintenanceModal record={maintenance.data} onClose={() => setEditing(false)} />}
+    {editing && entry.type === 'fuel' && fuel.data && <FuelModal entry={fuel.data} onClose={() => setEditing(false)} />}
+    {editing && entry.type === 'other-cost' && otherCost.data && <OtherCostModal record={otherCost.data} onClose={() => setEditing(false)} />}
+  </article>;
 }
 
 function Metric({ title, value, detail, icon: Icon, tone, testId }: { title: string; value: string; detail: string; icon: typeof Wrench; tone: 'yellow' | 'teal'; testId: string }) {
