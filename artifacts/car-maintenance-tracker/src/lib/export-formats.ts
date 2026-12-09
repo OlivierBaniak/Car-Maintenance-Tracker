@@ -1,12 +1,13 @@
 import type { ExportDataResponse, ExportVehicleData, Reminder, Vehicle } from '@workspace/api-client-react';
 
-export const exportSections = ['vehicle', 'maintenance', 'fuel', 'otherCosts', 'reminders'] as const;
+export const exportSections = ['vehicle', 'timeline', 'maintenance', 'fuel', 'otherCosts', 'reminders'] as const;
 export type ExportSection = typeof exportSections[number];
 
 export type ExportLabels = {
   reportTitle: string;
   generated: string;
   vehicleDetails: string;
+  timeline: string;
   maintenance: string;
   fuel: string;
   otherCosts: string;
@@ -23,6 +24,7 @@ export type ExportLabels = {
   currency: string;
   date: string;
   mileage: string;
+  mileageNotRecorded: string;
   category: string;
   title: string;
   description: string;
@@ -62,6 +64,54 @@ export type ExportFormatters = {
 
 const hasSection = (sections: ExportSection[], section: ExportSection) => sections.includes(section);
 
+type TimelineExportEntry = {
+  id: string;
+  type: 'maintenance' | 'fuel' | 'other-cost';
+  title: string;
+  date: string;
+  mileage: number | null;
+  amount: number;
+  currency: string;
+};
+
+function getTimelineEntries(bundle: ExportVehicleData): TimelineExportEntry[] {
+  return [
+    ...bundle.maintenanceRecords.map(record => ({
+      id: `maintenance-${record.id}`,
+      type: 'maintenance' as const,
+      title: record.title,
+      date: record.date,
+      mileage: record.mileage,
+      amount: record.totalCost,
+      currency: bundle.vehicle.currency,
+    })),
+    ...bundle.fuelEntries.map(entry => ({
+      id: `fuel-${entry.id}`,
+      type: 'fuel' as const,
+      title: entry.station ? `Fuel at ${entry.station}` : 'Fuel fill-up',
+      date: entry.date,
+      mileage: entry.mileage,
+      amount: entry.totalCost,
+      currency: bundle.vehicle.currency,
+    })),
+    ...bundle.otherCosts.map(record => ({
+      id: `other-cost-${record.id}`,
+      type: 'other-cost' as const,
+      title: record.title,
+      date: record.date,
+      mileage: record.mileage,
+      amount: record.amount,
+      currency: bundle.vehicle.currency,
+    })),
+  ].sort((left, right) => right.date.localeCompare(left.date) || right.id.localeCompare(left.id));
+}
+
+function timelineTypeLabel(type: TimelineExportEntry['type'], labels: ExportLabels): string {
+  if (type === 'maintenance') return labels.maintenance;
+  if (type === 'fuel') return labels.fuel;
+  return labels.otherCosts;
+}
+
 function escapeXml(value: unknown): string {
   return String(value)
     .replace(/&/g, '&amp;')
@@ -88,6 +138,7 @@ export function buildExportXml(data: ExportDataResponse, sections: ExportSection
     const name = `${vehicle.year} ${vehicle.make} ${vehicle.model}`;
     const selected: Record<string, unknown> = {};
     if (hasSection(sections, 'vehicle')) selected.vehicleDetails = vehicle;
+    if (hasSection(sections, 'timeline')) selected.timeline = getTimelineEntries(bundle);
     if (hasSection(sections, 'maintenance')) selected.maintenanceRecords = bundle.maintenanceRecords;
     if (hasSection(sections, 'fuel')) selected.fuelEntries = bundle.fuelEntries;
     if (hasSection(sections, 'otherCosts')) selected.otherCosts = bundle.otherCosts;
@@ -202,6 +253,18 @@ export async function downloadPdf(
         layout: 'lightHorizontalLines',
         margin: [0, 2, 0, 4],
       });
+    }
+    if (hasSection(sections, 'timeline')) {
+      const entries = getTimelineEntries(bundle);
+      addSectionHeading(content, labels.timeline, labels, entries.length > 0);
+      for (const entry of entries) {
+        addRecordTitle(content, `${formatters.formatDate(entry.date)} — ${entry.title}`);
+        addFacts(content, [
+          [labels.category, timelineTypeLabel(entry.type, labels)],
+          [labels.mileage, entry.mileage == null ? labels.mileageNotRecorded : `${entry.mileage} ${bundle.vehicle.distanceUnit}`],
+          [labels.totalCost, formatters.formatCurrency(entry.amount, entry.currency)],
+        ]);
+      }
     }
     if (hasSection(sections, 'maintenance')) {
       addSectionHeading(content, labels.maintenance, labels, bundle.maintenanceRecords.length > 0);
@@ -320,6 +383,16 @@ export function buildPrintHtml(
     if (hasSection(sections, 'vehicle')) {
       const facts = getVehicleFacts(vehicle, labels, formatters);
       sectionsHtml.push(htmlSection(labels.vehicleDetails, [htmlFacts(facts)], labels.noRecords));
+    }
+    if (hasSection(sections, 'timeline')) {
+      const entries = getTimelineEntries(bundle);
+      sectionsHtml.push(htmlSection(labels.timeline, entries.map(entry =>
+        `<article><h4>${escapeHtml(`${formatters.formatDate(entry.date)} — ${entry.title}`)}</h4>${htmlFacts([
+          [labels.category, timelineTypeLabel(entry.type, labels)],
+          [labels.mileage, entry.mileage == null ? labels.mileageNotRecorded : `${entry.mileage} ${vehicle.distanceUnit}`],
+          [labels.totalCost, formatters.formatCurrency(entry.amount, entry.currency)],
+        ])}</article>`,
+      ), labels.noRecords));
     }
     if (hasSection(sections, 'maintenance')) {
       sectionsHtml.push(htmlSection(labels.maintenance, bundle.maintenanceRecords.map(record =>

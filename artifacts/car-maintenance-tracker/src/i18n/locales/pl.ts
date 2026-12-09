@@ -79,6 +79,7 @@ export const pl: Translation = {
     noCars: 'Brak aut do eksportu',
     noCarsText: 'Dodaj auto przed przygotowaniem eksportu.',
     vehicleDetails: 'Dane auta',
+    timeline: 'Oś czasu',
     maintenance: 'Historia serwisowa',
     fuel: 'Tankowania',
     otherCosts: 'Pozostałe koszty',

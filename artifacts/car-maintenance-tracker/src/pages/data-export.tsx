@@ -43,6 +43,7 @@ export default function ExportPage() {
     reportTitle: t('export.reportTitle'),
     generated: t('export.generated'),
     vehicleDetails: t('export.vehicleDetails'),
+    timeline: t('export.timeline'),
     maintenance: t('export.maintenance'),
     fuel: t('export.fuel'),
     otherCosts: t('export.otherCosts'),
@@ -59,6 +60,7 @@ export default function ExportPage() {
     currency: t('export.currency'),
     date: t('export.date'),
     mileage: t('export.mileage'),
+    mileageNotRecorded: t('timeline.mileageNotRecorded'),
     category: t('export.category'),
     title: t('export.titleLabel'),
     description: t('export.descriptionLabel'),
@@ -102,6 +104,7 @@ export default function ExportPage() {
   const formatters = { formatDate, formatCurrency };
   const sectionOptions: Array<{ value: ExportSection; label: string }> = [
     { value: 'vehicle', label: t('export.vehicleDetails') },
+    { value: 'timeline', label: t('export.timeline') },
     { value: 'maintenance', label: t('export.maintenance') },
     { value: 'fuel', label: t('export.fuel') },
     { value: 'otherCosts', label: t('export.otherCosts') },
@@ -230,6 +233,7 @@ export default function ExportPage() {
                       checked={selectedSections.includes(section.value)}
                       disabled={pending}
                       onChange={() => toggleSection(section.value)}
+                      data-testid={`input-export-section-${section.value}`}
                       className="h-4 w-4 accent-[hsl(var(--primary))]"
                     />
                     <span className="flex-1">{section.label}</span>

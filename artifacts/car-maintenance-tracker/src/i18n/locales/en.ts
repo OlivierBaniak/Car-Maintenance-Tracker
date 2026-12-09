@@ -77,6 +77,7 @@ export const en = {
     noCars: 'No cars to export',
     noCarsText: 'Add a vehicle before creating an export.',
     vehicleDetails: 'Vehicle details',
+    timeline: 'Timeline',
     maintenance: 'Maintenance history',
     fuel: 'Fuel log',
     otherCosts: 'Other costs',
