@@ -14,6 +14,11 @@ export interface OtherCostInput {
   category: string;
   /** @minimum 0 */
   amount: number;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  mileage?: number | null;
   /** @nullable */
   vendor?: string | null;
   /** @nullable */

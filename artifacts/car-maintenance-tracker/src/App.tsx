@@ -16,19 +16,19 @@ import {
 import {
   Activity, Bell, CalendarDays, CarFront, ChevronRight, CircleDollarSign, Download, Droplets,
   Gauge, LayoutDashboard, Menu, Moon, Pencil, Plus, Printer, Receipt, Search, Settings2, Sun, Trash2, TrendingUp,
-  Wrench, X, Fuel, LogOut,
+  Wrench, X, Fuel, LogOut, History,
 } from 'lucide-react';
 import {
-  getGetActivityQueryKey, getGetDashboardQueryKey, getGetFuelStatisticsQueryKey, getGetMaintenanceStatisticsQueryKey, getGetVehicleQueryKey,
+  getGetActivityQueryKey, getGetDashboardQueryKey, getGetFuelStatisticsQueryKey, getGetMaintenanceStatisticsQueryKey, getGetTimelineQueryKey, getGetVehicleQueryKey,
   getListFuelEntriesQueryKey, getListMaintenanceRecordsQueryKey, getListOtherCostsQueryKey, getListRemindersQueryKey,
   getListVehiclesQueryKey,
   useCreateFuelEntry, useCreateMaintenanceRecord, useCreateOtherCost, useCreateReminder, useDeleteFuelEntry,
   useCreateVehicle,
-  useDeleteMaintenanceRecord, useDeleteOtherCost, useDeleteReminder, useGetActivity, useGetDashboard, useGetVehicle,
+  useDeleteMaintenanceRecord, useDeleteOtherCost, useDeleteReminder, useGetActivity, useGetDashboard, useGetTimeline, useGetVehicle,
   useGetFuelStatistics, useGetMaintenanceStatistics, useListFuelEntries, useListMaintenanceRecords, useListOtherCosts, useListReminders, useListVehicles, useUpdateFuelEntry,
   useUpdateMaintenanceRecord, useUpdateOtherCost, useUpdateReminder, useUpsertVehicle,
 } from '@workspace/api-client-react';
-import type { FuelEntry, FuelStatistics, MaintenancePart, MaintenanceRecord, MaintenanceStatistics, OtherCost, Reminder, Vehicle } from '@workspace/api-client-react';
+import type { ActivityItem, FuelEntry, FuelStatistics, MaintenancePart, MaintenanceRecord, MaintenanceStatistics, OtherCost, Reminder, Vehicle } from '@workspace/api-client-react';
 import NotFound from '@/pages/not-found';
 import ExportPage from '@/pages/data-export';
 import { AuthLandingPage } from '@/pages/auth-landing';
@@ -217,6 +217,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   }, [activeVehicleId, vehicles, vehiclesQuery.isFetching, vehiclesQuery.isLoading]);
   const nav = [
     { href: '/', key: 'overview', label: t('navigation.overview'), icon: LayoutDashboard },
+    { href: '/timeline', key: 'timeline', label: t('navigation.timeline'), icon: History },
     { href: '/maintenance', key: 'maintenance', label: t('navigation.maintenance'), icon: Wrench },
     { href: '/fuel', key: 'fuel', label: t('navigation.fuel'), icon: Fuel },
     { href: '/other-costs', key: 'otherCosts', label: t('navigation.otherCosts'), icon: Receipt },
@@ -310,10 +311,101 @@ function Overview() {
       <Metric title={t('navigation.otherCosts')} value={formatCurrency(d?.totalOtherCosts ?? 0, currency)} detail={t('overview.records', { count: d?.otherCostCount ?? 0 })} icon={Receipt} tone="yellow" testId="text-other-cost-total" />
     </div>
     <div className="grid gap-6 xl:grid-cols-[1.3fr_.7fr]">
-      <section className="card-shadow rounded-2xl border border-[hsl(var(--card-border))] bg-[hsl(var(--card))] p-6 md:p-7"><div className="mb-7 flex items-start justify-between"><div><p className="mono text-[10px] uppercase tracking-[.17em] text-[hsl(var(--muted-foreground))]">{t('overview.yourRhythm')}</p><h2 className="mt-1 font-[var(--app-font-serif)] text-2xl font-semibold tracking-[-.03em]">{t('overview.recentActivity')}</h2></div><Link href="/maintenance" className="text-xs font-semibold text-[hsl(var(--primary))] hover:underline" data-testid="link-see-history">{t('overview.seeHistory')} <ChevronRight size={13} className="inline" /></Link></div>{activity.isLoading ? <div className="space-y-5"><Skeleton className="h-12" /><Skeleton className="h-12" /><Skeleton className="h-12" /></div> : activity.data?.length ? <div className="space-y-1">{activity.data.map(item => <div key={item.id} className="group flex items-center gap-4 rounded-xl px-2 py-3 transition hover:bg-[hsl(var(--muted))]" data-testid={`activity-item-${item.id}`}><div className={cx('grid h-10 w-10 shrink-0 place-items-center rounded-xl', item.type === 'fuel' ? 'bg-[hsl(var(--chart-3))]/15 text-[hsl(var(--chart-3))]' : 'bg-[hsl(var(--accent))]/25 text-[hsl(var(--primary))]')}>{item.type === 'fuel' ? <Droplets size={17} /> : <Wrench size={17} />}</div><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{item.type === 'maintenance' ? translateMaintenanceEntryText(item.title, t) : item.title}</p><p className="mt-0.5 text-xs text-[hsl(var(--muted-foreground))]">{formatDate(item.date, { day: '2-digit', month: 'short' })}{item.mileage ? ` · ${formatNumber(item.mileage)} ${t('common.km')}` : ''}</p></div><p className="mono text-sm font-medium">{formatCurrency(item.amount, item.currency)}</p><ChevronRight size={15} className="text-[hsl(var(--muted-foreground))]/40 transition group-hover:translate-x-1" /></div>)}</div> : <EmptyState icon={Activity} title={t('overview.storyStartsHere')} text={t('overview.addServiceOrFillup')} />} </section>
+      <section className="card-shadow rounded-2xl border border-[hsl(var(--card-border))] bg-[hsl(var(--card))] p-6 md:p-7"><div className="mb-7 flex items-start justify-between"><div><p className="mono text-[10px] uppercase tracking-[.17em] text-[hsl(var(--muted-foreground))]">{t('overview.yourRhythm')}</p><h2 className="mt-1 font-[var(--app-font-serif)] text-2xl font-semibold tracking-[-.03em]">{t('overview.recentActivity')}</h2></div><Link href="/timeline" className="text-xs font-semibold text-[hsl(var(--primary))] hover:underline" data-testid="link-see-history">{t('overview.seeHistory')} <ChevronRight size={13} className="inline" /></Link></div>{activity.isLoading ? <div className="space-y-5"><Skeleton className="h-12" /><Skeleton className="h-12" /><Skeleton className="h-12" /></div> : activity.data?.length ? <div className="space-y-1">{activity.data.map(item => <div key={item.id} className="group flex items-center gap-4 rounded-xl px-2 py-3 transition hover:bg-[hsl(var(--muted))]" data-testid={`activity-item-${item.id}`}><div className={cx('grid h-10 w-10 shrink-0 place-items-center rounded-xl', item.type === 'fuel' ? 'bg-[hsl(var(--chart-3))]/15 text-[hsl(var(--chart-3))]' : 'bg-[hsl(var(--accent))]/25 text-[hsl(var(--primary))]')}>{item.type === 'fuel' ? <Droplets size={17} /> : <Wrench size={17} />}</div><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{item.type === 'maintenance' ? translateMaintenanceEntryText(item.title, t) : item.title}</p><p className="mt-0.5 text-xs text-[hsl(var(--muted-foreground))]">{formatDate(item.date, { day: '2-digit', month: 'short' })}{item.mileage ? ` · ${formatNumber(item.mileage)} ${t('common.km')}` : ''}</p></div><p className="mono text-sm font-medium">{formatCurrency(item.amount, item.currency)}</p><ChevronRight size={15} className="text-[hsl(var(--muted-foreground))]/40 transition group-hover:translate-x-1" /></div>)}</div> : <EmptyState icon={Activity} title={t('overview.storyStartsHere')} text={t('overview.addServiceOrFillup')} />} </section>
       <div className="space-y-6"><section className="rounded-2xl border border-[hsl(var(--card-border))] bg-[hsl(var(--card))] p-6"><div className="flex items-start justify-between"><div><p className="mono text-[10px] uppercase tracking-[.17em] text-[hsl(var(--muted-foreground))]">{t('overview.efficiency')}</p><h2 className="mt-1 font-[var(--app-font-serif)] text-2xl font-semibold tracking-[-.03em]">{t('overview.fuelEconomy')}</h2></div><Gauge className="text-[hsl(var(--chart-3))]" size={20} /></div><div className="mt-6 flex items-end gap-2"><span className="font-[var(--app-font-serif)] text-5xl font-semibold tracking-[-.06em]" data-testid="text-average-economy">{d?.averageEconomy ? formatDecimal(d.averageEconomy) : '—'}</span><span className="mb-2 text-sm text-[hsl(var(--muted-foreground))]">{t('overview.lPer100Km')}</span></div><div className="mt-5 h-2 overflow-hidden rounded-full bg-[hsl(var(--muted))]"><div className="h-full rounded-full bg-[hsl(var(--chart-3))]" style={{ width: `${Math.min(100, (d?.averageEconomy ?? 0) * 6)}%` }} /></div><p className="mt-3 text-xs text-[hsl(var(--muted-foreground))]">{t('overview.calculatedFromFullTanks')}</p></section><section className="rounded-2xl border border-[hsl(var(--card-border))] bg-[hsl(var(--secondary))]/50 p-6"><p className="mono text-[10px] uppercase tracking-[.17em] text-[hsl(var(--muted-foreground))]">{t('overview.nextOnList')}</p><h2 className="mt-1 font-[var(--app-font-serif)] text-2xl font-semibold tracking-[-.03em]">{t('navigation.reminders')}</h2>{d?.upcomingReminders?.length ? <div className="mt-5 space-y-2">{d.upcomingReminders.slice(0, 3).map(r => <ReminderLine key={r.id} reminder={r} />)}</div> : <p className="mt-4 text-sm text-[hsl(var(--muted-foreground))]">{t('overview.nothingNeedsAttention')}</p>}<Link href="/reminders" className="mt-5 inline-flex items-center text-xs font-semibold text-[hsl(var(--primary))]" data-testid="link-all-reminders">{t('overview.allReminders')} <ChevronRight size={14} /></Link></section></div>
     </div>
   </div>;
+}
+
+function TimelinePage() {
+  const { t, formatDate, formatNumber } = useI18n();
+  const timeline = useGetTimeline();
+  const vehicle = useGetVehicle();
+  const entries = timeline.data ?? [];
+
+  if (timeline.isLoading) {
+    return <div className="space-y-7"><Skeleton className="h-28 w-3/4" /><Skeleton className="h-20" /><Skeleton className="h-24" /><Skeleton className="h-24" /><Skeleton className="h-24" /></div>;
+  }
+
+  if (timeline.isError) {
+    return <EmptyState
+      icon={History}
+      title={t('timeline.unavailableTitle')}
+      text={t('timeline.unavailableText')}
+      action={<Button onClick={() => void timeline.refetch()}>{t('common.tryAgain')}</Button>}
+    />;
+  }
+
+  return <div className="space-y-7">
+    <PageHeading eyebrow={t('timeline.eyebrow')} title={t('timeline.title')} description={t('timeline.description')} />
+    <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[hsl(var(--card-border))] bg-[hsl(var(--card))] p-5">
+      <div className="flex items-center gap-3">
+        <span className="grid h-10 w-10 place-items-center rounded-xl bg-[hsl(var(--accent))]/30 text-[hsl(var(--primary))]"><Gauge size={18} /></span>
+        <div>
+          <p className="text-xs text-[hsl(var(--muted-foreground))]">{t('timeline.currentMileage')}</p>
+          <p className="mt-0.5 font-semibold" data-testid="text-timeline-current-mileage">
+            {vehicle.data ? `${formatNumber(vehicle.data.currentMileage)} ${t('common.km')}` : '—'}
+          </p>
+        </div>
+      </div>
+      <p className="mono text-xs text-[hsl(var(--muted-foreground))]" data-testid="text-timeline-entry-count">
+        {t('timeline.entriesCount', { count: entries.length })}
+      </p>
+    </div>
+
+    {entries.length === 0
+      ? <EmptyState icon={History} title={t('timeline.emptyTitle')} text={t('timeline.emptyText')} />
+      : <ol className="relative space-y-3 before:absolute before:bottom-5 before:left-[19px] before:top-5 before:w-px before:bg-[hsl(var(--border))]">
+        {entries.map((entry, index) => <TimelineEntry
+          key={entry.id}
+          entry={entry}
+          displayDate={formatDate(entry.date, { day: '2-digit', month: 'short', year: 'numeric' })}
+          formatNumber={formatNumber}
+          isLast={index === entries.length - 1}
+        />)}
+      </ol>}
+  </div>;
+}
+
+function TimelineEntry({ entry, displayDate, formatNumber, isLast }: {
+  entry: ActivityItem;
+  displayDate: string;
+  formatNumber: (value: number) => string;
+  isLast: boolean;
+}) {
+  const { t, formatCurrency } = useI18n();
+  const Icon = entry.type === 'fuel' ? Droplets : entry.type === 'maintenance' ? Wrench : Receipt;
+  const label = entry.type === 'fuel'
+    ? t('timeline.fuel')
+    : entry.type === 'maintenance'
+      ? t('timeline.maintenance')
+      : t('timeline.otherCost');
+  return <li className="relative flex gap-4" data-testid={`timeline-entry-${entry.id}`}>
+    <span className={cx(
+      'relative z-[1] mt-5 grid h-10 w-10 shrink-0 place-items-center rounded-full border-4 border-[hsl(var(--background))]',
+      entry.type === 'fuel' ? 'bg-[hsl(var(--chart-3))]/15 text-[hsl(var(--chart-3))]' : 'bg-[hsl(var(--accent))]/30 text-[hsl(var(--primary))]',
+    )}><Icon size={15} /></span>
+    <article className={cx(
+      'min-w-0 flex-1 rounded-2xl border border-[hsl(var(--card-border))] bg-[hsl(var(--card))] p-4 sm:p-5',
+      isLast && 'mb-0',
+    )}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="mono text-[10px] uppercase tracking-[.14em] text-[hsl(var(--muted-foreground))]">{displayDate} · {label}</p>
+          <h2 className="mt-1 break-words font-semibold" data-testid={`text-timeline-title-${entry.id}`}>
+            {entry.type === 'maintenance' ? translateMaintenanceEntryText(entry.title, t) : entry.title}
+          </h2>
+        </div>
+        <p className="mono shrink-0 text-sm font-semibold">{formatCurrency(entry.amount, entry.currency)}</p>
+      </div>
+      <p className="mt-3 flex items-center gap-2 text-xs text-[hsl(var(--muted-foreground))]" data-testid={`text-timeline-mileage-${entry.id}`}>
+        <Gauge size={13} />
+        {entry.mileage == null
+          ? t('timeline.mileageNotRecorded')
+          : `${formatNumber(entry.mileage)} ${t('common.km')}`}
+      </p>
+    </article>
+  </li>;
 }
 
 function Metric({ title, value, detail, icon: Icon, tone, testId }: { title: string; value: string; detail: string; icon: typeof Wrench; tone: 'yellow' | 'teal'; testId: string }) {
@@ -458,7 +550,7 @@ function MaintenanceRow({ record, currency, onEdit }: { record: MaintenanceRecor
       <span className="mono text-sm font-semibold">{formatCurrency(record.totalCost, currency)}</span>
       <div className="flex opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100">
         <Button kind="ghost" className="p-2" onClick={onEdit} testId={`button-edit-maintenance-${record.id}`} aria-label={t('common.edit')}><Pencil size={15} /></Button>
-        <Button kind="danger" className="p-2" onClick={() => { if (window.confirm(t('maintenance.deleteConfirm'))) del.mutate({ id: record.id }, { onSuccess: () => { void qc.invalidateQueries({ queryKey: getListMaintenanceRecordsQueryKey() }); void qc.invalidateQueries({ queryKey: getGetMaintenanceStatisticsQueryKey() }); void qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() }); } }); }} testId={`button-delete-maintenance-${record.id}`} aria-label={t('maintenance.deleteConfirm')}><Trash2 size={15} /></Button>
+        <Button kind="danger" className="p-2" onClick={() => { if (window.confirm(t('maintenance.deleteConfirm'))) del.mutate({ id: record.id }, { onSuccess: () => { void qc.invalidateQueries({ queryKey: getListMaintenanceRecordsQueryKey() }); void qc.invalidateQueries({ queryKey: getGetMaintenanceStatisticsQueryKey() }); void qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() }); void qc.invalidateQueries({ queryKey: getGetTimelineQueryKey() }); } }); }} testId={`button-delete-maintenance-${record.id}`} aria-label={t('maintenance.deleteConfirm')}><Trash2 size={15} /></Button>
       </div>
     </div>
   </div>;
@@ -538,6 +630,7 @@ function MaintenanceModal({ record, onClose }: { record: MaintenanceRecord | nul
       void qc.invalidateQueries({ queryKey: getListMaintenanceRecordsQueryKey() });
       void qc.invalidateQueries({ queryKey: getGetMaintenanceStatisticsQueryKey() });
       void qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() });
+      void qc.invalidateQueries({ queryKey: getGetTimelineQueryKey() });
       onClose();
     };
     if (record) update.mutate({ id: record.id, data }, { onSuccess: done });
@@ -728,7 +821,7 @@ function FuelRow({ entry: sourceEntry, currency, onEdit }: { entry: FuelEntry; c
       </div>
       <div className="flex opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100">
         <Button kind="ghost" className="p-2" onClick={onEdit} testId={`button-edit-fuel-${entry.id}`} aria-label={t('common.edit')}><Pencil size={15} /></Button>
-        <Button kind="danger" className="p-2" onClick={() => { if (window.confirm(t('fuel.deleteConfirm'))) del.mutate({ id: entry.id }, { onSuccess: () => { void qc.invalidateQueries({ queryKey: getListFuelEntriesQueryKey() }); void qc.invalidateQueries({ queryKey: getGetFuelStatisticsQueryKey() }); void qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() }); } }); }} testId={`button-delete-fuel-${entry.id}`} aria-label={t('fuel.deleteConfirm')}><Trash2 size={15} /></Button>
+        <Button kind="danger" className="p-2" onClick={() => { if (window.confirm(t('fuel.deleteConfirm'))) del.mutate({ id: entry.id }, { onSuccess: () => { void qc.invalidateQueries({ queryKey: getListFuelEntriesQueryKey() }); void qc.invalidateQueries({ queryKey: getGetFuelStatisticsQueryKey() }); void qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() }); void qc.invalidateQueries({ queryKey: getGetTimelineQueryKey() }); } }); }} testId={`button-delete-fuel-${entry.id}`} aria-label={t('fuel.deleteConfirm')}><Trash2 size={15} /></Button>
       </div>
     </div>
   </div>;
@@ -742,7 +835,7 @@ function FuelModal({ entry, onClose }: { entry: FuelEntry | null; onClose: () =>
   const v = useGetVehicle().data;
   const [form, setForm] = useState({ date: entry?.date?.slice(0, 10) ?? today(), mileage: String(entry?.mileage ?? v?.currentMileage ?? ''), liters: String(entry?.liters ?? ''), price: String(entry?.pricePerLiter ?? ''), station: entry?.station ?? '', notes: entry?.notes ?? '', full: entry?.isFullTank ?? true });
   const set = (key: keyof typeof form) => (value: string) => setForm(previous => ({ ...previous, [key]: value }));
-  const submit = (event: React.FormEvent) => { event.preventDefault(); const data = { date: form.date, mileage: Number(form.mileage), liters: Number(form.liters), pricePerLiter: Number(form.price), station: form.station || null, notes: form.notes || null, isFullTank: form.full }; const done = () => { void qc.invalidateQueries({ queryKey: getListFuelEntriesQueryKey() }); void qc.invalidateQueries({ queryKey: getGetFuelStatisticsQueryKey() }); void qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() }); void qc.invalidateQueries({ queryKey: getGetActivityQueryKey() }); onClose(); }; if (entry) update.mutate({ id: entry.id, data }, { onSuccess: done }); else create.mutate({ data }, { onSuccess: done }); };
+  const submit = (event: React.FormEvent) => { event.preventDefault(); const data = { date: form.date, mileage: Number(form.mileage), liters: Number(form.liters), pricePerLiter: Number(form.price), station: form.station || null, notes: form.notes || null, isFullTank: form.full }; const done = () => { void qc.invalidateQueries({ queryKey: getListFuelEntriesQueryKey() }); void qc.invalidateQueries({ queryKey: getGetFuelStatisticsQueryKey() }); void qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() }); void qc.invalidateQueries({ queryKey: getGetActivityQueryKey() }); void qc.invalidateQueries({ queryKey: getGetTimelineQueryKey() }); onClose(); }; if (entry) update.mutate({ id: entry.id, data }, { onSuccess: done }); else create.mutate({ data }, { onSuccess: done }); };
   return <Modal title={entry ? t('fuel.editFillup') : t('fuel.logFillup')} onClose={onClose}><form onSubmit={submit} className="grid gap-4"><div className="grid gap-4 sm:grid-cols-2"><Field label={t('modal.date')} name="fuel-date" type="date" value={form.date} onChange={set('date')} required /><Field label={t('modal.mileage')} name="fuel-mileage" type="number" value={form.mileage} onChange={set('mileage')} required min="0" /></div><div className="grid gap-4 sm:grid-cols-2"><Field label={t('modal.litres')} name="fuel-liters" type="number" step="0.01" value={form.liters} onChange={set('liters')} required min="0.01" /><Field label={t('modal.pricePerLitre')} name="fuel-price" type="number" step="0.001" value={form.price} onChange={set('price')} required min="0.01" /></div><Field label={t('modal.station', { optional: t('common.optional') })} name="fuel-station" value={form.station} onChange={set('station')} placeholder={t('fuel.stationPlaceholder')} /><label className="flex items-center gap-3 rounded-xl bg-[hsl(var(--muted))] p-3 text-sm"><input data-testid="input-fuel-fulltank" type="checkbox" checked={form.full} onChange={event => setForm(previous => ({ ...previous, full: event.target.checked }))} className="h-4 w-4 accent-[hsl(var(--primary))]" /> {t('fuel.thisWasFullTank')}</label><label className="grid gap-1.5 text-sm font-medium">{t('maintenance.notes')}<textarea aria-label={t('maintenance.notes')} data-testid="input-fuel-notes" value={form.notes} onChange={event => setForm(previous => ({ ...previous, notes: event.target.value }))} rows={3} placeholder={t('fuel.notesPlaceholder')} className="resize-none rounded-xl border border-[hsl(var(--input))] bg-[hsl(var(--card))] p-3 text-sm outline-none focus:border-[hsl(var(--primary))]" /></label><div className="mt-2 flex justify-end gap-2"><Button kind="ghost" onClick={onClose}>{t('common.cancel')}</Button><Button type="submit" disabled={create.isPending || update.isPending} testId="button-save-fuel">{create.isPending || update.isPending ? t('common.saving') : entry ? t('common.saveChanges') : t('fuel.saveFillup')}</Button></div></form></Modal>;
 }
 
@@ -806,7 +899,7 @@ function OtherCostsPage() {
 }
 
 function OtherCostRow({ record, currency, onEdit }: { record: OtherCost; currency: string; onEdit: () => void }) {
-  const { t, formatDate, formatCurrency } = useI18n();
+  const { t, formatDate, formatNumber, formatCurrency } = useI18n();
   const qc = useQueryClient();
   const del = useDeleteOtherCost();
   return <div className="group flex flex-col gap-4 border-b border-[hsl(var(--border))] p-5 last:border-0 sm:flex-row sm:items-center sm:px-6">
@@ -817,13 +910,13 @@ function OtherCostRow({ record, currency, onEdit }: { record: OtherCost; currenc
         <span className="rounded-full bg-[hsl(var(--muted))] px-2 py-0.5 text-[10px] font-medium text-[hsl(var(--muted-foreground))]">{t(`otherCosts.categories.${record.category}`)}</span>
       </div>
       {(record.vendor || record.notes) && <p className="mt-1 line-clamp-2 text-sm text-[hsl(var(--muted-foreground))]">{[record.vendor, record.notes].filter(Boolean).join(' · ')}</p>}
-      <p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">{formatDate(record.date, { day: '2-digit', month: 'short', year: 'numeric' })}</p>
+      <p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">{formatDate(record.date, { day: '2-digit', month: 'short', year: 'numeric' })}{record.mileage != null ? ` · ${formatNumber(record.mileage)} ${t('common.km')}` : ''}</p>
     </div>
     <div className="flex items-center justify-between gap-4 sm:justify-end">
       <span className="mono text-sm font-semibold">{formatCurrency(record.amount, currency)}</span>
       <div className="flex opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100">
         <Button kind="ghost" className="p-2" onClick={onEdit} testId={`button-edit-other-cost-${record.id}`} aria-label={t('common.edit')}><Pencil size={15} /></Button>
-        <Button kind="danger" className="p-2" onClick={() => { if (window.confirm(t('otherCosts.deleteConfirm'))) del.mutate({ id: record.id }, { onSuccess: () => { void qc.invalidateQueries({ queryKey: getListOtherCostsQueryKey() }); void qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() }); void qc.invalidateQueries({ queryKey: getGetActivityQueryKey() }); } }); }} testId={`button-delete-other-cost-${record.id}`} aria-label={t('otherCosts.deleteConfirm')}><Trash2 size={15} /></Button>
+        <Button kind="danger" className="p-2" onClick={() => { if (window.confirm(t('otherCosts.deleteConfirm'))) del.mutate({ id: record.id }, { onSuccess: () => { void qc.invalidateQueries({ queryKey: getListOtherCostsQueryKey() }); void qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() }); void qc.invalidateQueries({ queryKey: getGetActivityQueryKey() }); void qc.invalidateQueries({ queryKey: getGetTimelineQueryKey() }); } }); }} testId={`button-delete-other-cost-${record.id}`} aria-label={t('otherCosts.deleteConfirm')}><Trash2 size={15} /></Button>
       </div>
     </div>
   </div>;
@@ -841,6 +934,7 @@ function OtherCostModal({ record, onClose }: { record: OtherCost | null; onClose
     title: record?.title ?? '',
     category: record?.category ?? 'other',
     amount: String(record?.amount ?? ''),
+    mileage: String(record?.mileage ?? vehicle?.currentMileage ?? ''),
     vendor: record?.vendor ?? '',
     notes: record?.notes ?? '',
   });
@@ -852,6 +946,7 @@ function OtherCostModal({ record, onClose }: { record: OtherCost | null; onClose
       title: form.title.trim(),
       category: form.category,
       amount: Number(form.amount),
+      mileage: form.mileage.trim() ? Number(form.mileage) : null,
       vendor: form.vendor.trim() || null,
       notes: form.notes.trim() || null,
     };
@@ -859,6 +954,7 @@ function OtherCostModal({ record, onClose }: { record: OtherCost | null; onClose
       void qc.invalidateQueries({ queryKey: getListOtherCostsQueryKey() });
       void qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() });
       void qc.invalidateQueries({ queryKey: getGetActivityQueryKey() });
+      void qc.invalidateQueries({ queryKey: getGetTimelineQueryKey() });
       onClose();
     };
     if (record) update.mutate({ id: record.id, data }, { onSuccess: done });
@@ -867,6 +963,7 @@ function OtherCostModal({ record, onClose }: { record: OtherCost | null; onClose
   return <Modal title={record ? t('otherCosts.editExpense') : t('otherCosts.addExpense')} onClose={onClose}>
     <form onSubmit={submit} className="grid gap-4">
       <Field label={t('modal.date')} name="other-cost-date" type="date" value={form.date} onChange={set('date')} required />
+      <Field label={`${t('modal.mileage')} (${t('common.optional')})`} name="other-cost-mileage" type="number" value={form.mileage} onChange={set('mileage')} min="0" />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={t('otherCosts.expenseName')} name="other-cost-title" value={form.title} onChange={set('title')} placeholder={t('otherCosts.titlePlaceholder')} required />
         <label className="grid gap-1.5 text-sm font-medium text-[hsl(var(--foreground))]">
@@ -1038,6 +1135,7 @@ function TrackerRouter() {
   if (!isSignedIn) return <Redirect to="/" />;
   return <ErrorBoundary resetKey={location.pathname}><Shell><Switch>
     <Route path="/user-portal" component={Overview} />
+    <Route path="/timeline" component={TimelinePage} />
     <Route path="/maintenance" component={MaintenancePage} />
     <Route path="/fuel" component={FuelPage} />
     <Route path="/other-costs" component={OtherCostsPage} />

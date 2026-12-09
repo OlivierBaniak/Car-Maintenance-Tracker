@@ -171,6 +171,11 @@ export interface OtherCost {
   category: string;
   /** @minimum 0 */
   amount: number;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  mileage: number | null;
   currency: string;
   /** @nullable */
   vendor: string | null;
@@ -328,6 +333,11 @@ export interface OtherCostInput {
   category: string;
   /** @minimum 0 */
   amount: number;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  mileage?: number | null;
   /** @nullable */
   vendor?: string | null;
   /** @nullable */

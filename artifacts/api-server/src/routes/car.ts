@@ -30,6 +30,7 @@ import {
   GetActivityResponse,
   GetDashboardResponse,
   GetFuelStatisticsResponse,
+  GetTimelineResponse,
   GetFuelEntryParams,
   GetFuelEntryResponse,
   GetMaintenanceStatisticsResponse,
@@ -465,12 +466,64 @@ router.get("/activity", async (req, res): Promise<void> => {
       date: row.date,
       amount: Number(row.amount),
       currency,
-      mileage: null,
+      mileage: row.mileage,
     })),
   ]
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, parsed.data.limit);
   res.json(GetActivityResponse.parse(activity));
+});
+
+router.get("/timeline", async (req, res): Promise<void> => {
+  const vehicleId = getActiveVehicleId(req);
+  const [maintenance, fuel, otherCosts, currency] = await Promise.all([
+    db
+      .select()
+      .from(maintenanceRecordsTable)
+      .where(eq(maintenanceRecordsTable.vehicleId, vehicleId)),
+    db
+      .select()
+      .from(fuelEntriesTable)
+      .where(eq(fuelEntriesTable.vehicleId, vehicleId)),
+    db
+      .select()
+      .from(otherCostsTable)
+      .where(eq(otherCostsTable.vehicleId, vehicleId)),
+    getCurrency(vehicleId, req.userId!),
+  ]);
+  const entries = [
+    ...maintenance.map((row) => ({
+      id: `maintenance-${row.id}`,
+      type: "maintenance" as const,
+      title: row.title,
+      date: row.date,
+      amount: Number(row.totalCost),
+      currency,
+      mileage: row.mileage,
+    })),
+    ...fuel.map((row) => ({
+      id: `fuel-${row.id}`,
+      type: "fuel" as const,
+      title: row.station ? `Fuel at ${row.station}` : "Fuel fill-up",
+      date: row.date,
+      amount: Number(row.totalCost),
+      currency,
+      mileage: row.mileage,
+    })),
+    ...otherCosts.map((row) => ({
+      id: `other-cost-${row.id}`,
+      type: "other-cost" as const,
+      title: row.title,
+      date: row.date,
+      amount: Number(row.amount),
+      currency,
+      mileage: row.mileage,
+    })),
+  ].sort((left, right) =>
+    right.date.localeCompare(left.date) || right.id.localeCompare(left.id),
+  );
+
+  res.json(GetTimelineResponse.parse(entries));
 });
 
 router.get("/maintenance-statistics", async (req, res): Promise<void> => {
@@ -831,6 +884,7 @@ router.post("/other-costs", async (req, res): Promise<void> => {
       title: parsed.data.title,
       category: parsed.data.category,
       amount: parsed.data.amount,
+      mileage: parsed.data.mileage ?? null,
       currency: await getCurrency(vehicleId, req.userId!),
       vendor: parsed.data.vendor ?? null,
       notes: parsed.data.notes ?? null,
@@ -876,6 +930,7 @@ router.patch("/other-costs/:id", async (req, res): Promise<void> => {
       title: parsed.data.title,
       category: parsed.data.category,
       amount: parsed.data.amount,
+      mileage: parsed.data.mileage ?? null,
       currency: await getCurrency(vehicleId, req.userId!),
       vendor: parsed.data.vendor ?? null,
       notes: parsed.data.notes ?? null,

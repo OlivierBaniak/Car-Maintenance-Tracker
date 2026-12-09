@@ -208,6 +208,8 @@ export const exportVehicleDataResponseVehiclesItemFuelEntriesItemTotalCostMin = 
 
 export const exportVehicleDataResponseVehiclesItemOtherCostsItemAmountMin = 0;
 
+export const exportVehicleDataResponseVehiclesItemOtherCostsItemMileageMin = 0;
+
 
 
 export const exportVehicleDataResponseVehiclesItemRemindersItemNextDueMileageMin = 0;
@@ -276,6 +278,7 @@ export const ExportVehicleDataResponse = zod.object({
   "title": zod.string(),
   "category": zod.string(),
   "amount": zod.number().min(exportVehicleDataResponseVehiclesItemOtherCostsItemAmountMin),
+  "mileage": zod.number().int().min(exportVehicleDataResponseVehiclesItemOtherCostsItemMileageMin).nullable(),
   "currency": zod.string(),
   "vendor": zod.string().nullable(),
   "notes": zod.string().nullable(),
@@ -374,6 +377,25 @@ export const GetActivityResponseItem = zod.object({
   "mileage": zod.number().int().nullish()
 })
 export const GetActivityResponse = zod.array(GetActivityResponseItem)
+
+
+/**
+ * @summary Get all vehicle log entries in date order
+ */
+export const getTimelineResponseAmountMin = 0;
+
+
+
+export const GetTimelineResponseItem = zod.object({
+  "id": zod.string(),
+  "type": zod.enum(['maintenance', 'fuel', 'other-cost']),
+  "title": zod.string(),
+  "date": zod.coerce.date(),
+  "amount": zod.number().min(getTimelineResponseAmountMin),
+  "currency": zod.string(),
+  "mileage": zod.number().int().nullish()
+})
+export const GetTimelineResponse = zod.array(GetTimelineResponseItem)
 
 
 /**
@@ -951,6 +973,8 @@ export const ListOtherCostsQueryParams = zod.object({
 
 export const listOtherCostsResponseAmountMin = 0;
 
+export const listOtherCostsResponseMileageMin = 0;
+
 
 
 export const ListOtherCostsResponseItem = zod.object({
@@ -959,6 +983,7 @@ export const ListOtherCostsResponseItem = zod.object({
   "title": zod.string(),
   "category": zod.string(),
   "amount": zod.number().min(listOtherCostsResponseAmountMin),
+  "mileage": zod.number().int().min(listOtherCostsResponseMileageMin).nullable(),
   "currency": zod.string(),
   "vendor": zod.string().nullable(),
   "notes": zod.string().nullable(),
@@ -975,6 +1000,8 @@ export const ListOtherCostsResponse = zod.array(ListOtherCostsResponseItem)
 
 export const createOtherCostBodyAmountMin = 0;
 
+export const createOtherCostBodyMileageMin = 0;
+
 
 
 export const CreateOtherCostBody = zod.object({
@@ -982,11 +1009,14 @@ export const CreateOtherCostBody = zod.object({
   "title": zod.string().min(1),
   "category": zod.string().min(1),
   "amount": zod.number().min(createOtherCostBodyAmountMin),
+  "mileage": zod.number().int().min(createOtherCostBodyMileageMin).nullish(),
   "vendor": zod.string().nullish(),
   "notes": zod.string().nullish()
 })
 
 export const createOtherCostResponseAmountMin = 0;
+
+export const createOtherCostResponseMileageMin = 0;
 
 
 
@@ -996,6 +1026,7 @@ export const CreateOtherCostResponse = zod.object({
   "title": zod.string(),
   "category": zod.string(),
   "amount": zod.number().min(createOtherCostResponseAmountMin),
+  "mileage": zod.number().int().min(createOtherCostResponseMileageMin).nullable(),
   "currency": zod.string(),
   "vendor": zod.string().nullable(),
   "notes": zod.string().nullable(),
@@ -1016,6 +1047,8 @@ export const GetOtherCostParams = zod.object({
 
 export const getOtherCostResponseAmountMin = 0;
 
+export const getOtherCostResponseMileageMin = 0;
+
 
 
 export const GetOtherCostResponse = zod.object({
@@ -1024,6 +1057,7 @@ export const GetOtherCostResponse = zod.object({
   "title": zod.string(),
   "category": zod.string(),
   "amount": zod.number().min(getOtherCostResponseAmountMin),
+  "mileage": zod.number().int().min(getOtherCostResponseMileageMin).nullable(),
   "currency": zod.string(),
   "vendor": zod.string().nullable(),
   "notes": zod.string().nullable(),
@@ -1046,6 +1080,8 @@ export const UpdateOtherCostParams = zod.object({
 
 export const updateOtherCostBodyOneAmountMin = 0;
 
+export const updateOtherCostBodyOneMileageMin = 0;
+
 
 
 export const UpdateOtherCostBody = zod.object({
@@ -1053,11 +1089,14 @@ export const UpdateOtherCostBody = zod.object({
   "title": zod.string().min(1),
   "category": zod.string().min(1),
   "amount": zod.number().min(updateOtherCostBodyOneAmountMin),
+  "mileage": zod.number().int().min(updateOtherCostBodyOneMileageMin).nullish(),
   "vendor": zod.string().nullish(),
   "notes": zod.string().nullish()
 })
 
 export const updateOtherCostResponseAmountMin = 0;
+
+export const updateOtherCostResponseMileageMin = 0;
 
 
 
@@ -1067,6 +1106,7 @@ export const UpdateOtherCostResponse = zod.object({
   "title": zod.string(),
   "category": zod.string(),
   "amount": zod.number().min(updateOtherCostResponseAmountMin),
+  "mileage": zod.number().int().min(updateOtherCostResponseMileageMin).nullable(),
   "currency": zod.string(),
   "vendor": zod.string().nullable(),
   "notes": zod.string().nullable(),

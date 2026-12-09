@@ -245,6 +245,7 @@ export async function downloadPdf(
         addRecordTitle(content, `${formatters.formatDate(record.date)} — ${record.title}`);
         addFacts(content, [
           [labels.category, record.category],
+          [labels.mileage, record.mileage == null ? null : String(record.mileage)],
           [labels.vendor, record.vendor],
           [labels.notes, record.notes],
           [labels.amount, formatters.formatCurrency(record.amount, bundle.vehicle.currency)],
@@ -356,6 +357,7 @@ export function buildPrintHtml(
       sectionsHtml.push(htmlSection(labels.otherCosts, bundle.otherCosts.map(record =>
         `<article><h4>${escapeHtml(`${formatters.formatDate(record.date)} — ${record.title}`)}</h4>${htmlFacts([
           [labels.category, record.category],
+          [labels.mileage, record.mileage],
           [labels.vendor, record.vendor],
           [labels.notes, record.notes],
           [labels.amount, formatters.formatCurrency(record.amount, vehicle.currency)],

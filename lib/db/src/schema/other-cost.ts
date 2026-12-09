@@ -10,6 +10,7 @@ export const otherCostsTable = pgTable("other_costs", {
   title: text("title").notNull(),
   category: text("category").notNull(),
   amount: real("amount").notNull(),
+  mileage: integer("mileage"),
   currency: text("currency").notNull().default("PLN"),
   vendor: text("vendor"),
   notes: text("notes"),

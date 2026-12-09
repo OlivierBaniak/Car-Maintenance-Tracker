@@ -157,6 +157,20 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/ActivityItem"
+  /timeline:
+    get:
+      operationId: getTimeline
+      tags: [vehicle]
+      summary: Get all vehicle log entries in date order
+      responses:
+        "200":
+          description: All maintenance, fuel, and other-cost entries for the selected vehicle
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActivityItem"
   /maintenance-statistics:
     get:
       operationId: getMaintenanceStatistics
@@ -737,13 +751,14 @@ components:
         - $ref: "#/components/schemas/FuelEntryInput"
     OtherCost:
       type: object
-      required: [id, date, title, category, amount, currency, vendor, notes, createdAt, updatedAt]
+      required: [id, date, title, category, amount, mileage, currency, vendor, notes, createdAt, updatedAt]
       properties:
         id: { type: integer }
         date: { type: string, format: date }
         title: { type: string }
         category: { type: string }
         amount: { type: number, minimum: 0 }
+        mileage: { type: ["integer", "null"], minimum: 0 }
         currency: { type: string }
         vendor: { type: ["string", "null"] }
         notes: { type: ["string", "null"] }
@@ -757,6 +772,7 @@ components:
         title: { type: string, minLength: 1 }
         category: { type: string, minLength: 1 }
         amount: { type: number, minimum: 0 }
+        mileage: { type: ["integer", "null"], minimum: 0 }
         vendor: { type: ["string", "null"] }
         notes: { type: ["string", "null"] }
     OtherCostUpdate:
