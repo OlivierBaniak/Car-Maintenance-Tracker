@@ -16,14 +16,14 @@ import {
 import {
   Activity, Bell, CalendarDays, CarFront, ChevronRight, CircleDollarSign, Download, Droplets,
   Gauge, LayoutDashboard, Menu, Moon, Pencil, Plus, Printer, Receipt, Search, Settings2, Sun, Trash2, TrendingUp,
-  Wrench, X, Fuel, LogOut, History,
+  Wrench, X, Fuel, LogOut, History, UserRound,
 } from 'lucide-react';
 import {
   getGetActivityQueryKey, getGetDashboardQueryKey, getGetFuelEntryQueryKey, getGetMaintenanceRecordQueryKey, getGetOtherCostQueryKey, getGetFuelStatisticsQueryKey, getGetMaintenanceStatisticsQueryKey, getGetTimelineQueryKey, getGetVehicleQueryKey,
   getListFuelEntriesQueryKey, getListMaintenanceRecordsQueryKey, getListOtherCostsQueryKey, getListRemindersQueryKey,
   getListVehiclesQueryKey,
   useCreateFuelEntry, useCreateMaintenanceRecord, useCreateOtherCost, useCreateReminder, useDeleteFuelEntry,
-  useCreateVehicle,
+  useCreateVehicle, useDeleteVehicle, useDeleteAccount,
   useDeleteMaintenanceRecord, useDeleteOtherCost, useDeleteReminder, useGetActivity, useGetDashboard, useGetTimeline, useGetVehicle,
   useGetFuelEntry, useGetMaintenanceRecord, useGetOtherCost,
   useGetFuelStatistics, useGetMaintenanceStatistics, useListFuelEntries, useListMaintenanceRecords, useListOtherCosts, useListReminders, useListVehicles, useUpdateFuelEntry,
@@ -253,6 +253,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       })}</nav>
       <div className="mt-auto">
         <Link href="/vehicle" data-testid="link-nav-vehicle" className={cx('flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition', location === '/vehicle' ? 'bg-[hsl(var(--sidebar-accent))] text-[hsl(var(--sidebar-foreground))]' : 'text-[hsl(var(--sidebar-foreground))]/60 hover:bg-[hsl(var(--sidebar-accent))]')}><Settings2 size={17} /><span>{t('navigation.vehicle')}</span></Link>
+        <Link href="/account" data-testid="link-nav-account" className={cx('flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition', location === '/account' ? 'bg-[hsl(var(--sidebar-accent))] text-[hsl(var(--sidebar-foreground))]' : 'text-[hsl(var(--sidebar-foreground))]/60 hover:bg-[hsl(var(--sidebar-accent))]')}><UserRound size={17} /><span>{t('navigation.account')}</span></Link>
         <div className="mt-6 border-t border-[hsl(var(--sidebar-border))] px-3 pt-5"><p className="text-xs leading-relaxed text-[hsl(var(--sidebar-foreground))]/40">{t('shell.sidebarNote')}</p></div>
       </div>
     </aside>
@@ -1112,6 +1113,7 @@ function VehiclePage() {
   const { activeVehicleId, selectVehicle } = useVehicleSelection();
   const update = useUpsertVehicle();
   const create = useCreateVehicle();
+  const deleteVehicle = useDeleteVehicle();
   const v = q.data && (!activeVehicleId || String(q.data.id) === activeVehicleId) ? q.data : undefined;
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -1180,8 +1182,132 @@ function VehiclePage() {
       <div className="space-y-4">
         <div className="rounded-2xl bg-[hsl(var(--primary))] p-6 text-[hsl(var(--primary-foreground))]"><Gauge className="mb-8 text-[hsl(var(--accent))]" size={22} /><p className="mono text-[10px] uppercase tracking-[.16em] text-[hsl(var(--primary-foreground))]/55">{t('vehicle.currentMileageCard')}</p><p className="mt-2 font-[var(--app-font-serif)] text-4xl font-semibold">{v?.currentMileage !== undefined ? formatNumber(v.currentMileage) : '—'} <span className="text-base font-normal text-[hsl(var(--primary-foreground))]/60">{t('common.km')}</span></p></div>
         <div className="rounded-2xl border border-[hsl(var(--card-border))] bg-[hsl(var(--card))] p-6"><p className="mono text-[10px] uppercase tracking-[.16em] text-[hsl(var(--muted-foreground))]">{t('vehicle.littleNote')}</p><p className="mt-3 text-sm leading-relaxed text-[hsl(var(--muted-foreground))]">{t('vehicle.privateRecord')}</p></div>
+        {v && !adding && <section className="rounded-2xl border border-[hsl(var(--destructive))]/35 bg-[hsl(var(--card))] p-6" aria-labelledby="delete-vehicle-heading">
+          <h2 id="delete-vehicle-heading" className="font-semibold text-[hsl(var(--destructive))]">{t('vehicle.deleteVehicle')}</h2>
+          <p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">{t('vehicle.deleteVehicleWarning')}</p>
+          <Button kind="danger" className="mt-4 min-h-11 border border-[hsl(var(--destructive))]/30" disabled={deleteVehicle.isPending} onClick={() => {
+            const name = `${v.year} ${v.make} ${v.model}`;
+            if (!window.confirm(t('vehicle.deleteVehicleConfirm', { name }))) return;
+            deleteVehicle.mutate({ id: v.id }, { onSuccess: () => {
+              const next = vehiclesQuery.data?.find(item => item.id !== v.id);
+              selectVehicle(next ? String(next.id) : '');
+              void qc.invalidateQueries();
+            } });
+          }} testId="button-delete-vehicle"><Trash2 size={16} />{deleteVehicle.isPending ? t('common.saving') : t('vehicle.deleteVehicle')}</Button>
+          {deleteVehicle.isError && <p className="mt-3 text-sm text-[hsl(var(--destructive))]" role="status">{t('vehicle.deleteVehicleFailed')}</p>}
+        </section>}
       </div>
     </div>}
+  </>;
+}
+
+function AccountPage() {
+  const { t } = useI18n();
+  const { user, isLoaded } = useUser();
+  type ClerkEmailAddress = NonNullable<typeof user>['emailAddresses'][number];
+  const { signOut } = useClerk();
+  const deleteAccountMutation = useDeleteAccount();
+  const [newEmail, setNewEmail] = useState('');
+  const [verificationCode, setVerificationCode] = useState('');
+  const [pendingEmail, setPendingEmail] = useState<ClerkEmailAddress | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
+  const [deleteError, setDeleteError] = useState('');
+  const currentEmail = user?.primaryEmailAddress?.emailAddress ?? '';
+
+  const requestEmailChange = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!user) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      const email = await user.createEmailAddress({ email: newEmail.trim() });
+      await email.prepareVerification({ strategy: 'email_code' });
+      setPendingEmail(email);
+      setMessage({ kind: 'success', text: t('account.verificationSent') });
+    } catch {
+      setMessage({ kind: 'error', text: t('account.emailChangeFailed') });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const verifyEmailChange = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!user || !pendingEmail) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      const verifiedEmail = await pendingEmail.attemptVerification({ code: verificationCode.trim() });
+      if (verifiedEmail.verification.status !== 'verified') {
+        setMessage({ kind: 'error', text: t('account.verificationFailed') });
+        return;
+      }
+      await user.update({ primaryEmailAddressId: verifiedEmail.id });
+      await user.reload();
+      setPendingEmail(null);
+      setNewEmail('');
+      setVerificationCode('');
+      setMessage({ kind: 'success', text: t('account.emailUpdated') });
+    } catch {
+      setMessage({ kind: 'error', text: t('account.verificationFailed') });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const deleteAccount = async () => {
+    if (!user) return;
+    if (!window.confirm(t('account.deleteConfirm'))) return;
+    setBusy(true);
+    setDeleteError('');
+    try {
+      await deleteAccountMutation.mutateAsync();
+    } catch {
+      setBusy(false);
+      setDeleteError(t('account.deleteDataFailed'));
+      return;
+    }
+    try {
+      await signOut({ redirectUrl: basePath || '/' });
+    } catch {
+      window.location.assign(basePath || '/');
+    }
+  };
+
+  if (!isLoaded) return <Skeleton className="h-72" />;
+  return <>
+    <PageHeading eyebrow={t('account.eyebrow')} title={t('account.title')} description={t('account.description')} />
+    <div className="grid max-w-4xl gap-6">
+      <section className="rounded-2xl border border-[hsl(var(--card-border))] bg-[hsl(var(--card))] p-6 md:p-8">
+        <h2 className="font-[var(--app-font-serif)] text-2xl font-semibold">{t('account.emailTitle')}</h2>
+        <p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">{t('account.emailDescription')}</p>
+        <div className="mt-5 rounded-xl bg-[hsl(var(--muted))]/55 p-4">
+          <p className="text-xs text-[hsl(var(--muted-foreground))]">{t('account.currentEmail')}</p>
+          <p className="mt-1 break-all text-sm font-semibold" data-testid="text-account-current-email">{currentEmail || '—'}</p>
+        </div>
+        {!pendingEmail ? <form onSubmit={requestEmailChange} className="mt-5 grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+          <label className="grid gap-1.5 text-sm font-medium">
+            <span>{t('account.newEmail')}</span>
+            <input type="email" required autoComplete="email" value={newEmail} onChange={event => setNewEmail(event.target.value)} className="h-11 rounded-xl border border-[hsl(var(--input))] bg-[hsl(var(--card))] px-3.5 outline-none focus:border-[hsl(var(--primary))] focus:ring-2 focus:ring-[hsl(var(--accent))]/30" data-testid="input-account-new-email" />
+          </label>
+          <Button type="submit" disabled={busy || !newEmail.trim()} testId="button-account-send-verification">{busy ? t('common.saving') : t('account.sendVerification')}</Button>
+        </form> : <form onSubmit={verifyEmailChange} className="mt-5 grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+          <label className="grid gap-1.5 text-sm font-medium">
+            <span>{t('account.verificationCode')}</span>
+            <input inputMode="numeric" autoComplete="one-time-code" required value={verificationCode} onChange={event => setVerificationCode(event.target.value)} className="h-11 rounded-xl border border-[hsl(var(--input))] bg-[hsl(var(--card))] px-3.5 outline-none focus:border-[hsl(var(--primary))] focus:ring-2 focus:ring-[hsl(var(--accent))]/30" data-testid="input-account-verification-code" />
+          </label>
+          <Button type="submit" disabled={busy || !verificationCode.trim()} testId="button-account-verify-email">{busy ? t('common.saving') : t('account.verifyEmail')}</Button>
+        </form>}
+        {message && <p className={cx('mt-4 text-sm', message.kind === 'error' ? 'text-[hsl(var(--destructive))]' : 'text-[hsl(var(--chart-3))]')} role="status" data-testid="status-account-action">{message.text}</p>}
+      </section>
+      <section className="rounded-2xl border border-[hsl(var(--destructive))]/35 bg-[hsl(var(--card))] p-6 md:p-8">
+        <h2 className="font-[var(--app-font-serif)] text-2xl font-semibold text-[hsl(var(--destructive))]">{t('account.deleteTitle')}</h2>
+        <p className="mt-2 max-w-2xl text-sm text-[hsl(var(--muted-foreground))]">{t('account.deleteDescription')}</p>
+        <Button kind="danger" className="mt-5 min-h-11 border border-[hsl(var(--destructive))]/30" onClick={() => void deleteAccount()} disabled={busy} testId="button-delete-account"><Trash2 size={16} />{busy ? t('common.saving') : t('account.deleteButton')}</Button>
+        {deleteError && <p className="mt-4 text-sm text-[hsl(var(--destructive))]" role="status" data-testid="status-account-delete">{deleteError}</p>}
+      </section>
+    </div>
   </>;
 }
 
@@ -1227,6 +1353,7 @@ function TrackerRouter() {
     <Route path="/export" component={ExportPage} />
     <Route path="/reminders" component={RemindersPage} />
     <Route path="/vehicle" component={VehiclePage} />
+    <Route path="/account" component={AccountPage} />
     <Route component={NotFound} />
   </Switch></Shell></ErrorBoundary>;
 }

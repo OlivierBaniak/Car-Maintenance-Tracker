@@ -96,6 +96,24 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Vehicle"
+  /vehicles/{id}:
+    delete:
+      operationId: deleteVehicle
+      tags: [vehicle]
+      summary: Delete a vehicle and its records
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+      responses:
+        "204":
+          description: Vehicle and its records deleted
+  /account:
+    delete:
+      operationId: deleteAccount
+      tags: [vehicle]
+      summary: Delete the signed-in account and its vehicle data
+      responses:
+        "204":
+          description: Account and data deleted
   /export-data:
     post:
       operationId: exportVehicleData

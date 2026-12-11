@@ -1,5 +1,6 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import { clerkClient } from "@clerk/express";
 import { db } from "@workspace/db";
 import { requireAuth } from "../middlewares/authMiddleware";
 import {
@@ -297,6 +298,52 @@ router.post("/vehicles", async (req, res): Promise<void> => {
     distanceUnit: "km",
   }).returning();
   res.status(201).json(CreateVehicleResponse.parse(vehicle));
+});
+
+router.delete("/vehicles/:id", async (req, res): Promise<void> => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id < 1) {
+    res.status(400).json({ error: "Invalid vehicle ID" });
+    return;
+  }
+  const deleted = await db.transaction(async (tx) => {
+    const [vehicle] = await tx.select({ id: vehiclesTable.id })
+      .from(vehiclesTable)
+      .where(and(eq(vehiclesTable.id, id), eq(vehiclesTable.ownerUserId, req.userId!)))
+      .limit(1);
+    if (!vehicle) return false;
+    await tx.delete(maintenanceRecordsTable).where(eq(maintenanceRecordsTable.vehicleId, id));
+    await tx.delete(fuelEntriesTable).where(eq(fuelEntriesTable.vehicleId, id));
+    await tx.delete(otherCostsTable).where(eq(otherCostsTable.vehicleId, id));
+    await tx.delete(remindersTable).where(eq(remindersTable.vehicleId, id));
+    await tx.delete(vehiclesTable)
+      .where(and(eq(vehiclesTable.id, id), eq(vehiclesTable.ownerUserId, req.userId!)));
+    return true;
+  });
+  if (!deleted) {
+    res.status(404).json({ error: "Vehicle not found" });
+    return;
+  }
+  res.sendStatus(204);
+});
+
+router.delete("/account", async (req, res): Promise<void> => {
+  await db.transaction(async (tx) => {
+    const vehicles = await tx.select({ id: vehiclesTable.id })
+      .from(vehiclesTable)
+      .where(eq(vehiclesTable.ownerUserId, req.userId!));
+    const vehicleIds = vehicles.map((vehicle) => vehicle.id);
+    if (vehicleIds.length) {
+      await tx.delete(maintenanceRecordsTable).where(inArray(maintenanceRecordsTable.vehicleId, vehicleIds));
+      await tx.delete(fuelEntriesTable).where(inArray(fuelEntriesTable.vehicleId, vehicleIds));
+      await tx.delete(otherCostsTable).where(inArray(otherCostsTable.vehicleId, vehicleIds));
+      await tx.delete(remindersTable).where(inArray(remindersTable.vehicleId, vehicleIds));
+      await tx.delete(vehiclesTable)
+        .where(and(inArray(vehiclesTable.id, vehicleIds), eq(vehiclesTable.ownerUserId, req.userId!)));
+    }
+    await clerkClient.users.deleteUser(req.userId!);
+  });
+  res.sendStatus(204);
 });
 
 router.post("/export-data", async (req, res): Promise<void> => {

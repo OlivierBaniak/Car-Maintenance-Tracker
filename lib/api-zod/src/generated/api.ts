@@ -171,6 +171,25 @@ export const CreateVehicleResponse = zod.object({
 
 
 /**
+ * @summary Delete a vehicle and its records
+ */
+
+
+
+export const DeleteVehicleParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+export const DeleteVehicleResponse = zod.void()
+
+
+/**
+ * @summary Delete the signed-in account and its vehicle data
+ */
+export const DeleteAccountResponse = zod.void()
+
+
+/**
  * @summary Get complete records for selected vehicles
  */
 
