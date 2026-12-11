@@ -39,6 +39,7 @@ import {
   GetMaintenanceRecordResponse,
   GetOtherCostParams,
   GetOtherCostResponse,
+  GetOtherCostStatisticsResponse,
   GetVehicleResponse,
   ListFuelEntriesQueryParams,
   ListFuelEntriesResponse,
@@ -602,6 +603,34 @@ router.get("/maintenance-statistics", async (req, res): Promise<void> => {
   res.json(GetMaintenanceStatisticsResponse.parse({
     totalCost: Number(totalCost.toFixed(2)),
     averageCostPerService: rows.length > 0 ? Number((totalCost / rows.length).toFixed(2)) : null,
+    recordCount: rows.length,
+    monthly: toMaintenancePeriodSummaries(monthly),
+    yearly: toMaintenancePeriodSummaries(yearly),
+  }));
+});
+
+router.get("/other-cost-statistics", async (req, res): Promise<void> => {
+  const vehicleId = getActiveVehicleId(req);
+  const rows = await db
+    .select({ date: otherCostsTable.date, amount: otherCostsTable.amount })
+    .from(otherCostsTable)
+    .where(eq(otherCostsTable.vehicleId, vehicleId));
+  const monthly = new Map<string, MaintenancePeriodTotals>();
+  const yearly = new Map<string, MaintenancePeriodTotals>();
+  let totalCost = 0;
+  for (const row of rows) {
+    const amount = Number(row.amount);
+    totalCost += amount;
+    for (const [periods, key] of [[monthly, row.date.slice(0, 7)], [yearly, row.date.slice(0, 4)]] as const) {
+      const totals = periods.get(key) ?? { totalCost: 0, recordCount: 0 };
+      totals.totalCost += amount;
+      totals.recordCount += 1;
+      periods.set(key, totals);
+    }
+  }
+  res.json(GetOtherCostStatisticsResponse.parse({
+    totalCost: Number(totalCost.toFixed(2)),
+    averageCostPerRecord: rows.length ? Number((totalCost / rows.length).toFixed(2)) : null,
     recordCount: rows.length,
     monthly: toMaintenancePeriodSummaries(monthly),
     yearly: toMaintenancePeriodSummaries(yearly),

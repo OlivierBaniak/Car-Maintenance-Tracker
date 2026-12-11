@@ -977,6 +977,42 @@ export const GetFuelStatisticsResponse = zod.object({
 
 
 /**
+ * @summary Get monthly and yearly other-cost statistics
+ */
+export const getOtherCostStatisticsResponseTotalCostMin = 0;
+
+export const getOtherCostStatisticsResponseAverageCostPerRecordMin = 0;
+
+export const getOtherCostStatisticsResponseRecordCountMin = 0;
+
+export const getOtherCostStatisticsResponseMonthlyItemTotalCostMin = 0;
+
+export const getOtherCostStatisticsResponseMonthlyItemRecordCountMin = 0;
+
+export const getOtherCostStatisticsResponseYearlyItemTotalCostMin = 0;
+
+export const getOtherCostStatisticsResponseYearlyItemRecordCountMin = 0;
+
+
+
+export const GetOtherCostStatisticsResponse = zod.object({
+  "totalCost": zod.number().min(getOtherCostStatisticsResponseTotalCostMin),
+  "averageCostPerRecord": zod.number().min(getOtherCostStatisticsResponseAverageCostPerRecordMin).nullable(),
+  "recordCount": zod.number().int().min(getOtherCostStatisticsResponseRecordCountMin),
+  "monthly": zod.array(zod.object({
+  "period": zod.string(),
+  "totalCost": zod.number().min(getOtherCostStatisticsResponseMonthlyItemTotalCostMin),
+  "recordCount": zod.number().int().min(getOtherCostStatisticsResponseMonthlyItemRecordCountMin)
+})),
+  "yearly": zod.array(zod.object({
+  "period": zod.string(),
+  "totalCost": zod.number().min(getOtherCostStatisticsResponseYearlyItemTotalCostMin),
+  "recordCount": zod.number().int().min(getOtherCostStatisticsResponseYearlyItemRecordCountMin)
+}))
+})
+
+
+/**
  * @summary List other vehicle expenses
  */
 export const listOtherCostsQueryLimitDefault = 100;

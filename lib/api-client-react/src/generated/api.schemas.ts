@@ -308,6 +308,28 @@ export interface FuelStatistics {
   yearly: FuelPeriodSummary[];
 }
 
+export interface OtherCostPeriodSummary {
+  period: string;
+  /** @minimum 0 */
+  totalCost: number;
+  /** @minimum 0 */
+  recordCount: number;
+}
+
+export interface OtherCostStatistics {
+  /** @minimum 0 */
+  totalCost: number;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  averageCostPerRecord: number | null;
+  /** @minimum 0 */
+  recordCount: number;
+  monthly: OtherCostPeriodSummary[];
+  yearly: OtherCostPeriodSummary[];
+}
+
 export interface FuelEntryInput {
   date: string;
   /** @minimum 0 */

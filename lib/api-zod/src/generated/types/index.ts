@@ -32,6 +32,8 @@ export * from './maintenanceStatistics';
 export * from './notFoundResponse';
 export * from './otherCost';
 export * from './otherCostInput';
+export * from './otherCostPeriodSummary';
+export * from './otherCostStatistics';
 export * from './otherCostUpdate';
 export * from './reminder';
 export * from './reminderInput';

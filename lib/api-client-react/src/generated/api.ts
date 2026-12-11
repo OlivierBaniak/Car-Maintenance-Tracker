@@ -41,6 +41,7 @@ import type {
   NotFoundResponse,
   OtherCost,
   OtherCostInput,
+  OtherCostStatistics,
   OtherCostUpdate,
   Reminder,
   ReminderInput,
@@ -1924,6 +1925,83 @@ export function useGetFuelStatistics<TData = Awaited<ReturnType<typeof getFuelSt
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetFuelStatisticsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetOtherCostStatisticsUrl = () => {
+
+
+
+
+  return `/api/other-cost-statistics`
+}
+
+/**
+ * @summary Get monthly and yearly other-cost statistics
+ */
+export const getOtherCostStatistics = async ( options?: Parameters<typeof customFetch>[1]): Promise<OtherCostStatistics> => {
+
+  return customFetch<OtherCostStatistics>(getGetOtherCostStatisticsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetOtherCostStatisticsQueryKey = () => {
+    return [
+    `/api/other-cost-statistics`
+    ] as const;
+    }
+
+
+export const getGetOtherCostStatisticsQueryOptions = <TData = Awaited<ReturnType<typeof getOtherCostStatistics>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOtherCostStatistics>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetOtherCostStatisticsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOtherCostStatistics>>> = ({ signal }) => getOtherCostStatistics({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOtherCostStatistics>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetOtherCostStatisticsQueryResult = NonNullable<Awaited<ReturnType<typeof getOtherCostStatistics>>>
+export type GetOtherCostStatisticsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get monthly and yearly other-cost statistics
+ */
+
+export function useGetOtherCostStatistics<TData = Awaited<ReturnType<typeof getOtherCostStatistics>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOtherCostStatistics>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetOtherCostStatisticsQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

@@ -19,17 +19,17 @@ import {
   Wrench, X, Fuel, LogOut, History, UserRound,
 } from 'lucide-react';
 import {
-  getGetActivityQueryKey, getGetDashboardQueryKey, getGetFuelEntryQueryKey, getGetMaintenanceRecordQueryKey, getGetOtherCostQueryKey, getGetFuelStatisticsQueryKey, getGetMaintenanceStatisticsQueryKey, getGetTimelineQueryKey, getGetVehicleQueryKey,
+  getGetActivityQueryKey, getGetDashboardQueryKey, getGetFuelEntryQueryKey, getGetMaintenanceRecordQueryKey, getGetOtherCostQueryKey, getGetFuelStatisticsQueryKey, getGetMaintenanceStatisticsQueryKey, getGetOtherCostStatisticsQueryKey, getGetTimelineQueryKey, getGetVehicleQueryKey,
   getListFuelEntriesQueryKey, getListMaintenanceRecordsQueryKey, getListOtherCostsQueryKey, getListRemindersQueryKey,
   getListVehiclesQueryKey,
   useCreateFuelEntry, useCreateMaintenanceRecord, useCreateOtherCost, useCreateReminder, useDeleteFuelEntry,
   useCreateVehicle, useDeleteVehicle, useDeleteAccount,
   useDeleteMaintenanceRecord, useDeleteOtherCost, useDeleteReminder, useGetActivity, useGetDashboard, useGetTimeline, useGetVehicle,
   useGetFuelEntry, useGetMaintenanceRecord, useGetOtherCost,
-  useGetFuelStatistics, useGetMaintenanceStatistics, useListFuelEntries, useListMaintenanceRecords, useListOtherCosts, useListReminders, useListVehicles, useUpdateFuelEntry,
+  useGetFuelStatistics, useGetMaintenanceStatistics, useGetOtherCostStatistics, useListFuelEntries, useListMaintenanceRecords, useListOtherCosts, useListReminders, useListVehicles, useUpdateFuelEntry,
   useUpdateMaintenanceRecord, useUpdateOtherCost, useUpdateReminder, useUpsertVehicle,
 } from '@workspace/api-client-react';
-import type { ActivityItem, FuelEntry, FuelStatistics, MaintenancePart, MaintenanceRecord, MaintenanceStatistics, OtherCost, Reminder, Vehicle } from '@workspace/api-client-react';
+import type { ActivityItem, FuelEntry, FuelStatistics, MaintenancePart, MaintenanceRecord, MaintenanceStatistics, OtherCost, OtherCostStatistics, Reminder, Vehicle } from '@workspace/api-client-react';
 import NotFound from '@/pages/not-found';
 import ExportPage from '@/pages/data-export';
 import { AuthLandingPage } from '@/pages/auth-landing';
@@ -926,11 +926,14 @@ function FuelModal({ entry, onClose }: { entry: FuelEntry | null; onClose: () =>
 }
 
 function OtherCostsPage() {
-  const { t } = useI18n();
+  const { t, formatNumber, formatCurrency } = useI18n();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
+  const [period, setPeriod] = useState<'month' | 'year'>('month');
   const [modal, setModal] = useState<OtherCost | null | 'new'>(null);
   const currency = useGetVehicle().data?.currency ?? 'PLN';
+  const statisticsQuery = useGetOtherCostStatistics();
+  const statistics = statisticsQuery.data;
   const q = useListOtherCosts({
     search: search || undefined,
     category: category === 'all' ? undefined : category,
@@ -944,6 +947,19 @@ function OtherCostsPage() {
       title={t('otherCosts.title')}
       description={t('otherCosts.description')}
       action={<Button onClick={() => setModal('new')} testId="button-add-other-cost"><Plus size={17} /> {t('otherCosts.addExpense')}</Button>}
+    />
+    <div className="mb-7 grid gap-4 md:grid-cols-3">
+      <Metric title={t('otherCosts.totalSpend')} value={statistics ? formatCurrency(statistics.totalCost, currency) : '—'} detail={statistics ? t('otherCosts.recordsRecorded', { count: statistics.recordCount }) : '—'} icon={CircleDollarSign} tone="yellow" testId="text-other-cost-page-total" />
+      <Metric title={t('otherCosts.averageExpense')} value={statistics?.averageCostPerRecord == null ? '—' : formatCurrency(statistics.averageCostPerRecord, currency)} detail={t('otherCosts.averageExpenseDetail')} icon={Receipt} tone="teal" testId="text-other-cost-average" />
+      <Metric title={t('otherCosts.expenseRecords')} value={statistics ? formatNumber(statistics.recordCount) : '—'} detail={t('otherCosts.expenseRecordsDetail')} icon={Receipt} tone="yellow" testId="text-other-cost-record-count" />
+    </div>
+    <OtherCostStatisticsPanel
+      statistics={statistics}
+      currency={currency}
+      period={period}
+      onPeriodChange={setPeriod}
+      isLoading={statisticsQuery.isLoading}
+      isError={statisticsQuery.isError}
     />
     <div className="mb-6 flex flex-col gap-3 sm:flex-row">
       <div className="relative flex-1">
@@ -984,6 +1000,80 @@ function OtherCostsPage() {
   </>;
 }
 
+function OtherCostStatisticsPanel({
+  statistics,
+  currency,
+  period,
+  onPeriodChange,
+  isLoading,
+  isError,
+}: {
+  statistics?: OtherCostStatistics;
+  currency: string;
+  period: 'month' | 'year';
+  onPeriodChange: (period: 'month' | 'year') => void;
+  isLoading: boolean;
+  isError: boolean;
+}) {
+  const { t, formatDate, formatNumber, formatCurrency } = useI18n();
+  const now = new Date();
+  const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const currentYearKey = String(now.getFullYear());
+  const thisMonth = statistics?.monthly.find(item => item.period === currentMonthKey);
+  const thisYear = statistics?.yearly.find(item => item.period === currentYearKey);
+  const chartData = period === 'month'
+    ? Array.from({ length: 12 }, (_, index) => {
+      const monthDate = new Date(now.getFullYear(), now.getMonth() - 11 + index, 1);
+      const monthKey = `${monthDate.getFullYear()}-${String(monthDate.getMonth() + 1).padStart(2, '0')}`;
+      const summary = statistics?.monthly.find(item => item.period === monthKey);
+      return {
+        label: formatDate(`${monthKey}-01T12:00:00`, { month: 'short', year: '2-digit' }),
+        totalCost: summary?.totalCost ?? 0,
+      };
+    })
+    : (statistics?.yearly ?? []).map(item => ({ label: item.period, totalCost: item.totalCost }));
+
+  return <section className="mb-7 rounded-2xl border border-[hsl(var(--card-border))] bg-[hsl(var(--card))] p-5 sm:p-6">
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div>
+        <p className="text-[10px] font-semibold uppercase tracking-[.18em] text-[hsl(var(--muted-foreground))]">{t('otherCosts.eyebrow')}</p>
+        <h2 className="mt-1 font-[var(--app-font-serif)] text-xl font-semibold tracking-[-.03em]">{t('otherCosts.statisticsTitle')}</h2>
+        <p className="mt-1 text-sm text-[hsl(var(--muted-foreground))]">{t('otherCosts.statisticsDescription')}</p>
+      </div>
+      <div className="flex gap-2" role="group" aria-label={t('otherCosts.statisticsTitle')}>
+        <Button kind={period === 'month' ? 'primary' : 'outline'} onClick={() => onPeriodChange('month')} testId="button-other-cost-statistics-month">{t('fuel.monthly')}</Button>
+        <Button kind={period === 'year' ? 'primary' : 'outline'} onClick={() => onPeriodChange('year')} testId="button-other-cost-statistics-year">{t('fuel.yearly')}</Button>
+      </div>
+    </div>
+    {isLoading ? <Skeleton className="mt-5 h-72" /> : isError || !statistics ? <p role="status" className="mt-5 rounded-xl bg-[hsl(var(--muted))] p-4 text-sm text-[hsl(var(--muted-foreground))]">{t('otherCosts.statisticsUnavailable')}</p> : statistics.recordCount === 0 ? <p className="mt-5 rounded-xl bg-[hsl(var(--muted))] p-4 text-sm text-[hsl(var(--muted-foreground))]">{t('otherCosts.statisticsEmpty')}</p> : <>
+      <div className="mt-5 grid gap-3 sm:grid-cols-2">
+        <div className="rounded-xl bg-[hsl(var(--muted))]/55 p-4">
+          <p className="text-xs text-[hsl(var(--muted-foreground))]">{t('otherCosts.thisMonth')}</p>
+          <p className="mt-1 font-[var(--app-font-serif)] text-2xl font-semibold" data-testid="text-other-cost-this-month">{formatCurrency(thisMonth?.totalCost ?? 0, currency)}</p>
+          <p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">{t('otherCosts.periodDetails', { count: formatNumber(thisMonth?.recordCount ?? 0) })}</p>
+        </div>
+        <div className="rounded-xl bg-[hsl(var(--muted))]/55 p-4">
+          <p className="text-xs text-[hsl(var(--muted-foreground))]">{t('otherCosts.thisYear')}</p>
+          <p className="mt-1 font-[var(--app-font-serif)] text-2xl font-semibold" data-testid="text-other-cost-this-year">{formatCurrency(thisYear?.totalCost ?? 0, currency)}</p>
+          <p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">{t('otherCosts.periodDetails', { count: formatNumber(thisYear?.recordCount ?? 0) })}</p>
+        </div>
+      </div>
+      <p className="mt-5 text-xs font-medium text-[hsl(var(--muted-foreground))]">{period === 'month' ? t('otherCosts.last12Months') : t('otherCosts.yearlyTrend')}</p>
+      <div className="mt-2 h-64 w-full" role="img" aria-label={period === 'month' ? t('otherCosts.last12Months') : t('otherCosts.yearlyTrend')}>
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={chartData} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+            <CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeDasharray="3 3" />
+            <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }} interval="preserveStartEnd" />
+            <YAxis axisLine={false} tickLine={false} width={78} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 10 }} tickFormatter={value => formatCurrency(Number(value), currency)} />
+            <ChartTooltip formatter={value => [formatCurrency(Number(value), currency), t('otherCosts.totalSpend')]} contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: '12px' }} labelStyle={{ color: 'hsl(var(--foreground))' }} />
+            <Bar dataKey="totalCost" name={t('otherCosts.totalSpend')} fill="hsl(var(--chart-3))" radius={[6, 6, 0, 0]} maxBarSize={44} />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </>}
+  </section>;
+}
+
 function OtherCostRow({ record, currency, onEdit }: { record: OtherCost; currency: string; onEdit: () => void }) {
   const { t, formatDate, formatNumber, formatCurrency } = useI18n();
   const qc = useQueryClient();
@@ -1002,7 +1092,7 @@ function OtherCostRow({ record, currency, onEdit }: { record: OtherCost; currenc
       <span className="mono text-sm font-semibold">{formatCurrency(record.amount, currency)}</span>
       <div className="flex opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100">
         <Button kind="ghost" className="p-2" onClick={onEdit} testId={`button-edit-other-cost-${record.id}`} aria-label={t('common.edit')}><Pencil size={15} /></Button>
-        <Button kind="danger" className="p-2" onClick={() => { if (window.confirm(t('otherCosts.deleteConfirm'))) del.mutate({ id: record.id }, { onSuccess: () => { void qc.invalidateQueries({ queryKey: getListOtherCostsQueryKey() }); void qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() }); void qc.invalidateQueries({ queryKey: getGetActivityQueryKey() }); void qc.invalidateQueries({ queryKey: getGetTimelineQueryKey() }); } }); }} testId={`button-delete-other-cost-${record.id}`} aria-label={t('otherCosts.deleteConfirm')}><Trash2 size={15} /></Button>
+        <Button kind="danger" className="p-2" onClick={() => { if (window.confirm(t('otherCosts.deleteConfirm'))) del.mutate({ id: record.id }, { onSuccess: () => { void qc.invalidateQueries({ queryKey: getListOtherCostsQueryKey() }); void qc.invalidateQueries({ queryKey: getGetOtherCostStatisticsQueryKey() }); void qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() }); void qc.invalidateQueries({ queryKey: getGetActivityQueryKey() }); void qc.invalidateQueries({ queryKey: getGetTimelineQueryKey() }); } }); }} testId={`button-delete-other-cost-${record.id}`} aria-label={t('otherCosts.deleteConfirm')}><Trash2 size={15} /></Button>
       </div>
     </div>
   </div>;
@@ -1038,6 +1128,7 @@ function OtherCostModal({ record, onClose }: { record: OtherCost | null; onClose
     };
     const done = () => {
       void qc.invalidateQueries({ queryKey: getListOtherCostsQueryKey() });
+      void qc.invalidateQueries({ queryKey: getGetOtherCostStatisticsQueryKey() });
       void qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() });
       void qc.invalidateQueries({ queryKey: getGetActivityQueryKey() });
       void qc.invalidateQueries({ queryKey: getGetTimelineQueryKey() });

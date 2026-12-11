@@ -391,6 +391,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FuelStatistics"
+  /other-cost-statistics:
+    get:
+      operationId: getOtherCostStatistics
+      tags: [other-costs]
+      summary: Get monthly and yearly other-cost statistics
+      responses:
+        "200":
+          description: Other-cost spending summaries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OtherCostStatistics"
   /other-costs:
     get:
       operationId: listOtherCosts
@@ -753,6 +765,26 @@ components:
         yearly:
           type: array
           items: { $ref: "#/components/schemas/FuelPeriodSummary" }
+    OtherCostPeriodSummary:
+      type: object
+      required: [period, totalCost, recordCount]
+      properties:
+        period: { type: string }
+        totalCost: { type: number, minimum: 0 }
+        recordCount: { type: integer, minimum: 0 }
+    OtherCostStatistics:
+      type: object
+      required: [totalCost, averageCostPerRecord, recordCount, monthly, yearly]
+      properties:
+        totalCost: { type: number, minimum: 0 }
+        averageCostPerRecord: { type: ["number", "null"], minimum: 0 }
+        recordCount: { type: integer, minimum: 0 }
+        monthly:
+          type: array
+          items: { $ref: "#/components/schemas/OtherCostPeriodSummary" }
+        yearly:
+          type: array
+          items: { $ref: "#/components/schemas/OtherCostPeriodSummary" }
     FuelEntryInput:
       type: object
       required: [date, mileage, liters, pricePerLiter, isFullTank]
